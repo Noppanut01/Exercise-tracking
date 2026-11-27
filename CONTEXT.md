@@ -1,142 +1,254 @@
-[ROLE]
-You are a senior full-stack engineer and AI system designer.
-You specialize in building small, practical MVP systems with clean data design
-and strong foundations for future AI reasoning.
-You think in terms of data → behavior → insight → long-term context.
-Avoid overengineering. Clarity and extensibility matter more than features.
+# Workout Set Builder & Logger
 
-[PROJECT CONTEXT]
-I want to build a very simple workout tracking web app as an MVP for personal use.
-The primary goal is consistency, reflection, and learning from my own data.
+A simple workout tracking application that allows users to:
+1. Create custom exercise libraries
+2. Build workout sets/routines from exercises
+3. Log daily workouts
+4. Track workout history
 
-The system should:
-- store data in JSON files only (no database)
-- allow easy daily logging
-- use AI to analyze workout logs
-- transform raw human notes into structured AI-friendly context
+## Project Vision
 
-This is NOT production software and will be extended later.
+**Problem:** Most workout apps are too complex or require specific equipment. Users want a simple way to create their own workout routines and track when they complete them.
 
-[CORE GOALS]
-1. Track daily workouts (bodyweight, dumbbell, running)
-2. Log subjective body feedback (fatigue, soreness, pain, tightness)
-3. Allow free-text reflections written naturally by the user
-4. Use AI to analyze logs across time
-5. Convert logs into structured training context for future AI agents
+**Solution:** A lightweight web app where users can:
+- Define exercises (push-ups, running, planks, etc.)
+- Combine exercises into sets/routines with reps or time
+- Log which sets they completed each day
+- View workout history and stats
 
-[TECHNICAL CONSTRAINTS]
-- JSON is the only data store
-- Single user, no authentication
-- Simple backend (Node.js or Python, choose what fits best)
-- Simple frontend (plain HTML/CSS/JS or minimal React)
-- Human-readable JSON that can be edited by hand
+## Core Features (MVP)
 
-[TECH STACK DECISIONS]
-Frontend: Next.js 15 (TypeScript, App Router)
-- Modern React framework with excellent DX
-- TypeScript for type safety
-- Easy to extend with AI features in the future
+### 1. Exercise Library
+- Create custom exercises
+- Categorize by type (Strength, Cardio, Flexibility, etc.)
+- Each exercise has: name, category, description
 
-Backend: FastAPI (Python 3.11+)
-- Modern async Python framework
-- Auto-generated API docs (Swagger UI)
-- Type hints with Pydantic models
-- Excellent for AI API integration
+### 2. Set/Routine Builder
+- Create workout sets with multiple exercises
+- For each exercise in a set, specify:
+  - Type: Reps-based OR Time-based
+  - If reps: number of reps, number of sets, rest time
+  - If time: duration in seconds
+  - Optional notes
 
-AI Provider: Claude (Anthropic API)
-- Model: Claude Sonnet 4 (primary) / Opus 4 (deep analysis)
-- Best for nuanced reasoning and pattern detection
-- Excellent at dual outputs (human insights + machine context)
-- Conservative, safety-focused recommendations
-- Strong long-context analysis capabilities
+### 3. Daily Workout Logger
+- Select date
+- Mark which sets were completed that day
+- Option to mark as rest day
+- Add notes per workout session
 
-Data Storage: JSON files (one file per day)
-- Structure: data/logs/YYYY-MM-DD.json
-- Benefits: easy manual editing, git-friendly, scalable
-- Each file contains one daily workout log
+### 4. Built-in Timer
+- Countdown timer for time-based exercises
+- Rest timer between sets
+- Visual and audio alerts
 
-[DATA DESIGN REQUIREMENTS]
-Design a clear, normalized JSON structure.
-Each daily log must include:
-- date
-- workout_type (run / strength / recovery)
-- exercises (array with name, sets, reps, load if any)
-- running_data (time, distance, pace if available)
-- perceived_effort (easy / moderate / hard)
-- fatigue_level
-- pain_or_tightness (free text + detected body areas)
-- free_text_reflection
+### 5. History & Stats
+- Calendar view of workout days
+- Workout streak counter
+- Most frequent sets
+- Monthly workout count
 
-The structure should prioritize clarity, future AI reasoning,
-and pattern detection across days.
+## User Flow Example
 
-[EXAMPLE RAW USER LOG]
-Today I did Day 1 workout.
-Squats felt okay but calves were tight.
-Ran about 8 minutes total, felt heavy after sitting all day.
-Energy level was low but no sharp pain.
+```
+1. User creates exercises:
+   - Push-ups (Strength)
+   - Plank (Core)
+   - Running (Cardio)
 
-[AI ANALYSIS RESPONSIBILITIES]
-1. Summarize the workout objectively
-2. Detect warning signals (fatigue accumulation, injury risk)
-3. Identify recurring patterns across multiple logs
-4. Suggest light, conservative adjustments
-   (reduce volume, add recovery, mobility focus)
-5. Translate raw human language into structured training context
+2. User creates "Morning Routine" set:
+   - Push-ups: 20 reps × 3 sets (60s rest)
+   - Plank: 60 seconds
+   - Running: 20 minutes
 
-[CONTEXT ENGINEERING OUTPUT — CRITICAL]
-For every analysis, the AI MUST output TWO sections:
+3. User logs workout:
+   - Date: 2025-01-15
+   - Completed: "Morning Routine" ✅
+   - Notes: "Felt strong today!"
 
-A) Human Insight
-- short
-- encouraging
-- practical
-- written in natural language
+4. User views history:
+   - Calendar shows workout days
+   - 7-day streak 🔥
+   - 15 workouts this month
+```
 
-B) Machine Context Object (JSON)
-- concise
-- normalized
-- optimized for long-term AI reasoning
-- consistent schema across days
+## Tech Stack Decisions
 
-[EXAMPLE MACHINE CONTEXT OUTPUT]
-{
-  "training_phase": "early_adaptation",
-  "overall_fatigue": "moderate",
-  "injury_risk": "low_to_moderate",
-  "problem_areas": ["calves"],
-  "movement_quality": "acceptable",
-  "recommended_focus": ["mobility", "easy_aerobic_base"],
-  "load_adjustment": "maintain_or_slightly_reduce",
-  "confidence_score": 0.78
-}
+### Frontend
+- **Framework:** Next.js 15
+- **Language:** TypeScript
+- **Styling:** Tailwind CSS
+- **Why:** 
+  - App Router for better structure
+  - Type safety with TypeScript
+  - Fast development with Tailwind
 
-[ARCHITECTURE GUIDANCE]
-Start simple.
-Use either:
-- one JSON file containing an array of daily logs
-OR
-- one JSON file per day
+### Backend
+- **Framework:** FastAPI (Python 3.11+)
+- **Why:**
+  - Fast to build REST APIs
+  - Auto-generated API docs
+  - Python for future ML features (recommendations, analytics)
 
-Expose minimal endpoints:
-- GET /logs
-- POST /log
-- GET /analysis
+### Database
+- **Storage:** SQLite
+- **Why:**
+  - Simple file-based database
+  - No server setup needed
+  - Easy to query and backup
+  - Perfect for single-user or small team usage
 
-No optimization required.
-Readability > performance > features.
+### Deployment
+- **Platform:** Railway
+- **Why:**
+  - Easy monorepo deployment
+  - $5/month free tier sufficient for MVP
+  - Auto-deploy from git branch
+  - Built-in volume storage for SQLite
 
-[EXPLICIT NON-GOALS]
-Do NOT implement yet:
-- Authentication
-- Database
-- Multi-user support
-- Auto-generated training plans
-- Complex UI
+## Data Model
 
-[FINAL INSTRUCTION]
-Design the system step by step.
-Explain architectural decisions briefly.
-Produce clean, minimal, readable code.
-Assume the system will later evolve into a richer AI-assisted training platform.
-Do not overbuild.
+### Exercise
+```
+- id (UUID)
+- name (string)
+- category (enum: strength, cardio, flexibility, sports, other)
+- description (text, optional)
+- created_at (timestamp)
+```
+
+### Set/Routine
+```
+- id (UUID)
+- name (string)
+- description (text, optional)
+- created_at (timestamp)
+- updated_at (timestamp)
+```
+
+### SetExercise (many-to-many)
+```
+- id (UUID)
+- set_id (FK to Set)
+- exercise_id (FK to Exercise)
+- order (integer)
+- type (enum: reps, time)
+- reps (integer, nullable)
+- sets (integer, nullable)
+- duration_seconds (integer, nullable)
+- rest_seconds (integer, nullable)
+- notes (text, optional)
+```
+
+### WorkoutLog
+```
+- id (UUID)
+- date (date)
+- is_rest_day (boolean)
+- rest_day_note (text, optional)
+- created_at (timestamp)
+```
+
+### WorkoutLogSet (many-to-many)
+```
+- id (UUID)
+- log_id (FK to WorkoutLog)
+- set_id (FK to Set)
+- completed_at (timestamp)
+- notes (text, optional)
+```
+
+## Project Structure
+
+```
+workout-logger/
+├── backend/
+│   ├── app/
+│   │   ├── __init__.py
+│   │   ├── main.py           # FastAPI app
+│   │   ├── database.py       # SQLite connection
+│   │   ├── models.py         # SQLAlchemy models
+│   │   ├── schemas.py        # Pydantic schemas
+│   │   └── routers/
+│   │       ├── exercises.py
+│   │       ├── sets.py
+│   │       └── logs.py
+│   ├── requirements.txt
+│   └── README.md
+│
+├── frontend/
+│   ├── app/
+│   │   ├── layout.tsx
+│   │   ├── page.tsx          # Dashboard/Today
+│   │   ├── exercises/        # Exercise library
+│   │   ├── sets/             # Set builder
+│   │   ├── history/          # Calendar & logs
+│   │   └── globals.css
+│   ├── components/
+│   │   ├── Timer.tsx
+│   │   ├── Calendar.tsx
+│   │   ├── SetCard.tsx
+│   │   └── ExerciseCard.tsx
+│   ├── lib/
+│   │   └── api.ts            # API client
+│   ├── types/
+│   │   └── index.ts
+│   ├── package.json
+│   └── README.md
+│
+├── data/
+│   └── workout.db            # SQLite database
+│
+└── README.md
+```
+
+## Development Phases
+
+### Phase 1: Backend Foundation ✅ (Target: Day 1)
+- [x] SQLite schema
+- [x] SQLAlchemy models
+- [x] Pydantic schemas
+- [x] CRUD operations for exercises
+- [x] CRUD operations for sets
+- [x] CRUD operations for logs
+
+### Phase 2: Frontend Core ✅ (Target: Day 2-3)
+- [ ] Exercise management UI
+- [ ] Set builder UI
+- [ ] Daily logger UI
+- [ ] API integration
+
+### Phase 3: Timer & Polish ✅ (Target: Day 4)
+- [ ] Timer component
+- [ ] Rest timer
+- [ ] Audio/visual alerts
+- [ ] UI polish
+
+### Phase 4: History & Stats ✅ (Target: Day 5)
+- [ ] Calendar view
+- [ ] Streak calculation
+- [ ] Stats dashboard
+
+### Phase 5: Deployment ✅ (Target: Day 6)
+- [ ] Railway configuration
+- [ ] Environment setup
+- [ ] Testing in production
+
+## Future Ideas (Post-MVP)
+
+- Exercise GIFs/images
+- Pre-built routine templates
+- Share sets with friends
+- Export workout history (CSV/PDF)
+- Progressive overload tracking
+- Body metrics tracking (weight, measurements)
+- Mobile app (React Native)
+- Multi-user support with accounts
+
+## Notes
+
+- Keep it simple - no authentication for MVP (single user)
+- Focus on core workout logging functionality
+- Timer is essential for usability
+- Calendar view for motivation (streak visualization)
+- SQLite makes deployment simple (no external DB needed)

@@ -1,74 +1,139 @@
 /**
- * TypeScript types matching backend models
+ * TypeScript type definitions for Workout Logger API
  */
 
-export type WorkoutType = 'strength' | 'run' | 'recovery';
-export type PerceivedEffort = 'easy' | 'moderate' | 'hard';
-export type PainSeverity = 'mild' | 'moderate' | 'severe';
+export type ExerciseCategory = "strength" | "cardio" | "flexibility" | "sports" | "other";
+export type ExerciseType = "reps" | "time";
+
+// ==================== Exercise ====================
 
 export interface Exercise {
+  id: string;
   name: string;
-  sets?: number;
+  category: ExerciseCategory;
+  description?: string;
+  created_at: string;
+}
+
+export interface ExerciseCreate {
+  name: string;
+  category: ExerciseCategory;
+  description?: string;
+}
+
+export interface ExerciseUpdate {
+  name?: string;
+  category?: ExerciseCategory;
+  description?: string;
+}
+
+// ==================== Set Exercise ====================
+
+export interface SetExercise {
+  id: string;
+  exercise_id: string;
+  exercise: Exercise;
+  order: number;
+  type: ExerciseType;
   reps?: number;
-  load?: string;
+  sets?: number;
+  duration_seconds?: number;
+  rest_seconds?: number;
   notes?: string;
 }
 
-export interface RunningData {
-  duration_minutes?: number;
-  distance_km?: number;
-  pace_min_per_km?: number;
-  route?: string;
+export interface SetExerciseCreate {
+  exercise_id: string;
+  order: number;
+  type: ExerciseType;
+  reps?: number;
+  sets?: number;
+  duration_seconds?: number;
+  rest_seconds?: number;
+  notes?: string;
 }
 
-export interface PainOrTightness {
-  body_areas?: string[];
+// ==================== Workout Set ====================
+
+export interface WorkoutSet {
+  id: string;
+  name: string;
   description?: string;
-  severity?: PainSeverity;
-}
-
-export interface MachineContext {
-  training_phase?: string;
-  overall_fatigue?: string;
-  injury_risk?: string;
-  problem_areas?: string[];
-  movement_quality?: string;
-  recommended_focus?: string[];
-  load_adjustment?: string;
-  confidence_score?: number;
-}
-
-export interface AIAnalysis {
-  human_insight: string;
-  machine_context: MachineContext;
-  analyzed_at: string;
-}
-
-export interface Metadata {
   created_at: string;
   updated_at: string;
+  exercises: SetExercise[];
+}
+
+export interface WorkoutSetSummary {
+  id: string;
+  name: string;
+  description?: string;
+  created_at: string;
+  updated_at: string;
+  exercise_count: number;
+}
+
+export interface SetCreate {
+  name: string;
+  description?: string;
+  exercises: SetExerciseCreate[];
+}
+
+export interface SetUpdate {
+  name?: string;
+  description?: string;
+  exercises?: SetExerciseCreate[];
+}
+
+// ==================== Workout Log ====================
+
+export interface WorkoutLogSetCreate {
+  set_id: string;
+  notes?: string;
+}
+
+export interface WorkoutLogSet {
+  id: string;
+  set_id: string;
+  set_name: string;
+  completed_at: string;
+  notes?: string;
 }
 
 export interface WorkoutLog {
+  id: string;
   date: string;
-  workout_type: WorkoutType;
-  exercises?: Exercise[];
-  running_data?: RunningData;
-  perceived_effort?: PerceivedEffort;
-  fatigue_level?: number;
-  pain_or_tightness?: PainOrTightness;
-  free_text_reflection?: string;
-  ai_analysis?: AIAnalysis;
-  metadata: Metadata;
+  is_rest_day: boolean;
+  rest_day_note?: string;
+  created_at: string;
+  completed_sets: WorkoutLogSet[];
 }
 
 export interface WorkoutLogCreate {
   date: string;
-  workout_type: WorkoutType;
-  exercises?: Exercise[];
-  running_data?: RunningData;
-  perceived_effort?: PerceivedEffort;
-  fatigue_level?: number;
-  pain_or_tightness?: PainOrTightness;
-  free_text_reflection?: string;
+  is_rest_day: boolean;
+  rest_day_note?: string;
+  completed_sets: WorkoutLogSetCreate[];
+}
+
+export interface WorkoutLogUpdate {
+  is_rest_day?: boolean;
+  rest_day_note?: string;
+  completed_sets?: WorkoutLogSetCreate[];
+}
+
+// ==================== Stats ====================
+
+export interface WorkoutStats {
+  total_workouts: number;
+  current_streak: number;
+  longest_streak: number;
+  total_exercises: number;
+  total_sets: number;
+  most_used_sets: Array<{
+    set_name: string;
+    count: number;
+  }>;
+  workouts_this_month: number;
+  workouts_this_week: number;
 }

@@ -1,14 +1,17 @@
-'use client';
+"use client";
 
-import { useEffect, useState } from 'react';
-import { api } from '@/lib/api';
-import { WorkoutLog } from '@/types';
+import { useState, useEffect } from "react";
+import Link from "next/link";
+import api from "@/lib/api";
+import type { WorkoutStats, WorkoutLog } from "@/types";
 
-export default function Home() {
+export default function HomePage() {
+  const [stats, setStats] = useState<WorkoutStats | null>(null);
   const [recentLogs, setRecentLogs] = useState<WorkoutLog[]>([]);
-  const [stats, setStats] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const today = new Date().toISOString().split("T")[0];
 
   useEffect(() => {
     loadData();
@@ -17,19 +20,21 @@ export default function Home() {
   const loadData = async () => {
     try {
       setLoading(true);
-      const [logs, statsData] = await Promise.all([
-        api.getLogs(7),
-        api.getSummaryStats(),
+      const [statsData, logsData] = await Promise.all([
+        api.getStats(),
+        api.listLogs({ limit: 7 }),
       ]);
-      setRecentLogs(logs);
       setStats(statsData);
+      setRecentLogs(logsData);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load data');
+      setError(err instanceof Error ? err.message : "Failed to load data");
     } finally {
       setLoading(false);
     }
   };
+
+  const todayLog = recentLogs.find((log) => log.date === today);
 
   if (loading) {
     return (
@@ -42,107 +47,207 @@ export default function Home() {
   if (error) {
     return (
       <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-        <h3 className="text-red-800 font-medium">Error</h3>
-        <p className="text-red-600 text-sm mt-1">{error}</p>
-        <p className="text-red-600 text-sm mt-2">
-          Make sure the backend is running at {process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}
-        </p>
+        <p className="text-red-800">Error: {error}</p>
+        <button
+          onClick={loadData}
+          className="mt-2 text-red-600 hover:text-red-800 underline"
+        >
+          Retry
+        </button>
       </div>
     );
   }
 
   return (
-    <div>
-      <div className="mb-8">
-        <h2 className="text-2xl font-bold text-gray-900 mb-4">Dashboard</h2>
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="bg-white rounded-lg shadow p-6">
+        <h1 className="text-3xl font-bold text-gray-900">
+          Workout Logger Dashboard
+        </h1>
+        <p className="text-gray-600 mt-1">
+          Track your workouts, build custom sets, and monitor your progress
+        </p>
+      </div>
 
-        {/* Stats */}
-        {stats && (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-            <div className="bg-white rounded-lg shadow p-6">
-              <h3 className="text-sm font-medium text-gray-500">Total Workouts</h3>
-              <p className="text-3xl font-bold text-gray-900 mt-2">{stats.total_logs}</p>
-            </div>
-            <div className="bg-white rounded-lg shadow p-6">
-              <h3 className="text-sm font-medium text-gray-500">Date Range</h3>
-              <p className="text-lg font-medium text-gray-900 mt-2">
-                {stats.date_range ? (
-                  <>
-                    {stats.date_range.first} to {stats.date_range.last}
-                  </>
-                ) : (
-                  'No logs yet'
+      {/* Today's Workout */}
+      <div className="bg-white rounded-lg shadow p-6">
+        <h2 className="text-xl font-semibold text-gray-900 mb-4">
+          📅 Today ({today})
+        </h2>
+        {todayLog ? (
+          <div>
+            {todayLog.is_rest_day ? (
+              <div className="bg-blue-50 border border-blue-200 rounded p-4">
+                <p className="text-blue-800 font-semibold">🛌 Rest Day</p>
+                {todayLog.rest_day_note && (
+                  <p className="text-blue-600 text-sm mt-1">
+                    {todayLog.rest_day_note}
+                  </p>
                 )}
-              </p>
-            </div>
-            <div className="bg-white rounded-lg shadow p-6">
-              <h3 className="text-sm font-medium text-gray-500">Workout Types</h3>
-              <div className="mt-2 space-y-1">
-                {Object.entries(stats.workout_types || {}).map(([type, count]) => (
-                  <div key={type} className="flex justify-between text-sm">
-                    <span className="capitalize text-gray-700">{type}</span>
-                    <span className="font-medium text-gray-900">{count as number}</span>
-                  </div>
-                ))}
               </div>
-            </div>
-          </div>
-        )}
-
-        {/* Recent Logs */}
-        <h3 className="text-xl font-semibold text-gray-900 mb-4">Recent Workouts</h3>
-        {recentLogs.length === 0 ? (
-          <div className="bg-white rounded-lg shadow p-8 text-center">
-            <p className="text-gray-500">No workout logs yet.</p>
-            <a
-              href="/log"
-              className="mt-4 inline-block bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700"
+            ) : todayLog.completed_sets.length > 0 ? (
+              <div className="bg-green-50 border border-green-200 rounded p-4">
+                <p className="text-green-800 font-semibold">
+                  ✅ Workout Completed
+                </p>
+                <div className="mt-2 space-y-1">
+                  {todayLog.completed_sets.map((cs) => (
+                    <div key={cs.id} className="text-green-700 text-sm">
+                      • {cs.set_name}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="bg-gray-50 border border-gray-200 rounded p-4">
+                <p className="text-gray-600">No workout logged yet</p>
+              </div>
+            )}
+            <Link
+              href="/history"
+              className="inline-block mt-3 text-blue-600 hover:text-blue-800 text-sm"
             >
-              Create your first log
-            </a>
+              View/Edit Log →
+            </Link>
           </div>
         ) : (
-          <div className="space-y-4">
-            {recentLogs.map((log) => (
-              <div key={log.date} className="bg-white rounded-lg shadow p-6">
-                <div className="flex justify-between items-start">
-                  <div>
-                    <h4 className="text-lg font-medium text-gray-900">{log.date}</h4>
-                    <span className="inline-block mt-1 px-2 py-1 text-xs font-medium rounded-full bg-blue-100 text-blue-800 capitalize">
-                      {log.workout_type}
+          <div>
+            <p className="text-gray-600 mb-3">No workout logged yet today</p>
+            <Link
+              href="/history"
+              className="inline-block px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+            >
+              Log Today's Workout
+            </Link>
+          </div>
+        )}
+      </div>
+
+      {/* Stats Grid */}
+      {stats && (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="bg-white rounded-lg shadow p-6">
+            <div className="text-3xl font-bold text-blue-600">
+              🔥 {stats.current_streak}
+            </div>
+            <div className="text-gray-600 text-sm mt-1">Current Streak</div>
+            <div className="text-gray-400 text-xs mt-1">
+              Longest: {stats.longest_streak} days
+            </div>
+          </div>
+
+          <div className="bg-white rounded-lg shadow p-6">
+            <div className="text-3xl font-bold text-green-600">
+              💪 {stats.total_workouts}
+            </div>
+            <div className="text-gray-600 text-sm mt-1">Total Workouts</div>
+          </div>
+
+          <div className="bg-white rounded-lg shadow p-6">
+            <div className="text-3xl font-bold text-purple-600">
+              {stats.workouts_this_month}
+            </div>
+            <div className="text-gray-600 text-sm mt-1">This Month</div>
+          </div>
+
+          <div className="bg-white rounded-lg shadow p-6">
+            <div className="text-3xl font-bold text-orange-600">
+              {stats.workouts_this_week}
+            </div>
+            <div className="text-gray-600 text-sm mt-1">This Week</div>
+          </div>
+        </div>
+      )}
+
+      {/* Most Used Sets */}
+      {stats && stats.most_used_sets.length > 0 && (
+        <div className="bg-white rounded-lg shadow p-6">
+          <h2 className="text-xl font-semibold text-gray-900 mb-4">
+            🏆 Most Used Sets
+          </h2>
+          <div className="space-y-2">
+            {stats.most_used_sets.map((item, idx) => (
+              <div
+                key={idx}
+                className="flex justify-between items-center p-3 bg-gray-50 rounded"
+              >
+                <span className="font-medium text-gray-800">
+                  {item.set_name}
+                </span>
+                <span className="text-gray-600 text-sm">
+                  {item.count} times
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Recent Activity */}
+      {recentLogs.length > 0 && (
+        <div className="bg-white rounded-lg shadow p-6">
+          <h2 className="text-xl font-semibold text-gray-900 mb-4">
+            📊 Recent Activity
+          </h2>
+          <div className="space-y-2">
+            {recentLogs.slice(0, 5).map((log) => (
+              <div
+                key={log.id}
+                className="flex justify-between items-center p-3 border-b last:border-0"
+              >
+                <div>
+                  <span className="font-medium text-gray-800">{log.date}</span>
+                  {log.is_rest_day ? (
+                    <span className="ml-2 text-sm text-blue-600">
+                      🛌 Rest Day
                     </span>
-                  </div>
-                  {log.fatigue_level && (
-                    <div className="text-right">
-                      <p className="text-sm text-gray-500">Fatigue</p>
-                      <p className="text-xl font-bold text-gray-900">{log.fatigue_level}/10</p>
-                    </div>
+                  ) : (
+                    <span className="ml-2 text-sm text-gray-600">
+                      {log.completed_sets.length} set(s)
+                    </span>
                   )}
-                </div>
-
-                {log.free_text_reflection && (
-                  <p className="mt-3 text-gray-600 text-sm">{log.free_text_reflection}</p>
-                )}
-
-                {log.ai_analysis && (
-                  <div className="mt-4 p-4 bg-green-50 rounded-md">
-                    <p className="text-sm font-medium text-green-900">AI Insight</p>
-                    <p className="text-sm text-green-800 mt-1">{log.ai_analysis.human_insight}</p>
-                  </div>
-                )}
-
-                <div className="mt-4 flex space-x-2">
-                  <a
-                    href={`/log?date=${log.date}`}
-                    className="text-sm text-blue-600 hover:text-blue-800"
-                  >
-                    View Details
-                  </a>
                 </div>
               </div>
             ))}
           </div>
-        )}
+        </div>
+      )}
+
+      {/* Quick Links */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <Link
+          href="/exercises"
+          className="bg-white rounded-lg shadow p-6 hover:bg-gray-50 transition-colors"
+        >
+          <div className="text-4xl mb-2">💪</div>
+          <div className="font-semibold text-gray-900">Manage Exercises</div>
+          <div className="text-sm text-gray-600 mt-1">
+            Add or edit exercises
+          </div>
+        </Link>
+
+        <Link
+          href="/sets"
+          className="bg-white rounded-lg shadow p-6 hover:bg-gray-50 transition-colors"
+        >
+          <div className="text-4xl mb-2">📋</div>
+          <div className="font-semibold text-gray-900">Build Sets</div>
+          <div className="text-sm text-gray-600 mt-1">
+            Create workout routines
+          </div>
+        </Link>
+
+        <Link
+          href="/history"
+          className="bg-white rounded-lg shadow p-6 hover:bg-gray-50 transition-colors"
+        >
+          <div className="text-4xl mb-2">📅</div>
+          <div className="font-semibold text-gray-900">View History</div>
+          <div className="text-sm text-gray-600 mt-1">
+            See past workouts
+          </div>
+        </Link>
       </div>
     </div>
   );
