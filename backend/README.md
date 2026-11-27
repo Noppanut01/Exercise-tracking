@@ -17,9 +17,8 @@ FastAPI backend with SQLite database for workout tracking.
 # Install dependencies
 pip install -r requirements.txt
 
-# Run server
-cd app
-python main.py
+# Run server (from the backend/ directory)
+python -m uvicorn app.main:app --reload
 ```
 
 API will be available at: `http://localhost:8000`
@@ -67,9 +66,8 @@ See `.env.example` for configuration options.
 ## Development
 
 ```bash
-# Run with auto-reload
-cd app
-uvicorn main:app --reload
+# Run with auto-reload (from the backend/ directory)
+python -m uvicorn app.main:app --reload
 
 # Check database
 sqlite3 ../data/workout.db

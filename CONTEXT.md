@@ -204,35 +204,7 @@ workout-logger/
 
 ## Development Phases
 
-### Phase 1: Backend Foundation ✅ (Target: Day 1)
-- [x] SQLite schema
-- [x] SQLAlchemy models
-- [x] Pydantic schemas
-- [x] CRUD operations for exercises
-- [x] CRUD operations for sets
-- [x] CRUD operations for logs
-
-### Phase 2: Frontend Core ✅ (Target: Day 2-3)
-- [ ] Exercise management UI
-- [ ] Set builder UI
-- [ ] Daily logger UI
-- [ ] API integration
-
-### Phase 3: Timer & Polish ✅ (Target: Day 4)
-- [ ] Timer component
-- [ ] Rest timer
-- [ ] Audio/visual alerts
-- [ ] UI polish
-
-### Phase 4: History & Stats ✅ (Target: Day 5)
-- [ ] Calendar view
-- [ ] Streak calculation
-- [ ] Stats dashboard
-
-### Phase 5: Deployment ✅ (Target: Day 6)
-- [ ] Railway configuration
-- [ ] Environment setup
-- [ ] Testing in production
+Current status and next steps live in `PROGRESS.md`.
 
 ## Future Ideas (Post-MVP)
 
