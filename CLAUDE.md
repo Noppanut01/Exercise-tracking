@@ -122,7 +122,7 @@ Run uvicorn from `backend/` as `app.main:app`. `cd app && python main.py` fails,
 - For UI changes, actually open the page in a browser.
 
 ## Git workflow (cloud + local)
-- The active branch is `claude/read-context-md-m0fcE`. `main` and `dev` still hold the **old** AI-analysis version of the app.
+- The working branch is `claude/read-context-md-m0fcE`. `main` holds the same rebuild (merged 2026-11-28) and is the branch Railway deploys, so merge into `main` only when a change is ready to go live. `dev` still holds the **old** AI-analysis app.
 - Always `git pull` before starting and push when you stop, so the other environment sees the work.
 - **Update `PROGRESS.md` in the same commit** as the work it describes (what you did, what's next, any gotchas).
 - Cloud sessions sometimes can't push (no GitHub credentials). If that happens, say so clearly rather than leaving the work silently unpushed.

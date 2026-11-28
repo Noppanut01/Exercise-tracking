@@ -27,21 +27,21 @@ Read at runtime, so changing them only needs a redeploy, not a rebuild.
 
 Names and menus below are Railway's at the time of writing; they move around sometimes.
 
-1. **Pick the branch.** `main` still holds the old AI-analysis app. Either merge
-   `claude/read-context-md-m0fcE` into `main` first, or point both services at that branch.
+1. **Branch:** deploy from `main` (the rebuild was merged into it on 2026-11-28).
+   Work happens on `claude/read-context-md-m0fcE`; merging into `main` is what goes live.
 2. **New project** → *Deploy from GitHub repo* → this repo. Rename the service to **`backend`**
    (the private hostname `backend.railway.internal` comes from this name).
 3. **backend → Settings**
    - Root Directory: `backend`
    - Config file (Railway config as code): `/backend/railway.json`
-   - Branch: the one from step 1
+   - Branch: `main`
    - Networking: **don't** generate a public domain.
 4. **backend → add a Volume**, mount path `/data`. Without it every deploy starts with an empty database.
 5. **New service** in the same project → *GitHub repo* → the same repo. Rename it **`frontend`**.
 6. **frontend → Settings**
    - Root Directory: leave empty (the repo root; the build needs `design-system/`)
    - Config file: `/frontend/railway.json`
-   - Branch: the one from step 1
+   - Branch: `main`
    - Networking → *Generate Domain*, port `3000`.
 7. **frontend → Variables**: `BACKEND_URL` and `APP_PASSWORD` from the table above.
 8. Deploy both. Open the frontend's domain, sign in with any username and your password,
