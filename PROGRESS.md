@@ -16,6 +16,7 @@ Newest entries go at the top of the log. Keep "Next up" current.
 | Sets page `/sets` (list + builder) | ✅ List of SetCards, `/sets/new` and `/sets/[id]` editor (reorder by drag or keyboard, Reps/Time, steppers, notes, remove with Undo, delete set) |
 | Workout session `/sets/[id]/start` | ✅ CircularTimer / SessionButton / ProgressBar; time auto-advances, reps wait for Done and Start next set, rests auto; finish → Log to today |
 | History page `/history` (calendar + log a day) | ✅ Month calendar with streak chain, legend, month totals; day sheet to switch Workout/Rest, add/remove sets, rest note, clear a day |
+| Exercise pictures | ✅ Upload your own (photo/GIF) or pick from free-exercise-db; thumbnails in lists, "Show how" sheet and Next-card thumbnail in the session |
 | Deployment | 🟡 Ready for Railway (Dockerfiles, `railway.json`, proxy, password, backup, `DEPLOY.md`). Not deployed yet: needs the owner's Railway account |
 | Automated tests | ⏳ None |
 
@@ -41,6 +42,13 @@ Newest entries go at the top of the log. Keep "Next up" current.
 - The day note on History is the rest-day note only (`rest_day_note`). Workout days have per-set notes (set from the session), shown read-only in the day sheet.
 
 ## Log
+
+### 2026-11-28 (local), exercise pictures
+- Owner asked for how-to pictures/animations per exercise and chose both sources.
+- Backend: `exercises.image_files` (JSON list) + `image_source` (migration in `_migrate()`), files in `$DATABASE_DIR/media`. `GET /media/{name}`, `GET /library/search?q=`, `POST /exercises/{id}/image/library` (copies the frames from free-exercise-db, Unlicense), `POST /exercises/{id}/image` (multipart, JPEG/PNG/GIF/WebP by magic bytes, ≤8 MB), `DELETE /exercises/{id}/image`. Replacing or deleting cleans up files. `/backup` is now a zip with `media/`. New dependency `python-multipart`.
+- Frontend: `ui/ExerciseImage` (44px still thumb with category-icon fallback; full size alternates frames every 1s, side by side under reduced motion), `components/PicturePicker` in the exercise sheet (Find a picture → search, Upload → photos are scaled to 1200px JPEG in the browser, GIFs kept, Remove). Applied on Save. Thumbnails on Exercises, the set editor and its picker; session gets a 64px "Show how" button (only when there's a picture) opening a sheet with a 64px close, and the rest "Next" card shows the next move's thumbnail. BottomSheet got a `session` prop.
+- Local data: Plank, Push-up (Pushups) and Squats (Bodyweight_Squat) now have library pictures. Jumping jacks has none (not in the library); upload one.
+- Checked in the browser (phone, light + dark): search, pick, frame animation, save, upload (PNG → 22 KB JPEG), Show how sheet, Next card, editor thumbs. API: bad file 415, bad media name 404, replace/delete remove files, backup zip contents.
 
 ### 2026-11-28 (local), merged into main
 - Merged `claude/read-context-md-m0fcE` into `main` (merge commit `e9f0e5b`, no conflicts; main had no changes of its own). `main` is now the deploy branch; keep working on the feature branch and merge when ready to go live.

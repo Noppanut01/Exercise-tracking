@@ -32,7 +32,8 @@ The full product spec is in `CONTEXT.md`. The design system lives in `design-sys
   - `app/routers/`: `exercises.py`, `sets.py`, `logs.py` (logs also has `GET /logs/stats/summary`)
   - The DB file is `$DATABASE_DIR/workout.db`. The default `../data` resolves to `<repo>/data/workout.db` when run from `backend/`. It's gitignored.
   - "Today" (streaks, stats) comes from `app/clock.py` (`APP_TZ`, default `Asia/Bangkok`). Never use `date.today()`: servers run on UTC.
-  - `GET /backup` downloads a SQLite snapshot.
+  - `GET /backup` downloads a zip: SQLite snapshot + `media/`.
+  - Exercise pictures (`app/media.py`, `app/routers/media.py`): files in `$DATABASE_DIR/media` (same volume as the DB), listed in `Exercise.image_files` (JSON). Sources: your upload (magic-byte checked, ≤8 MB) or a copy of a free-exercise-db entry (`GET /library/search`, `POST /exercises/{id}/image/library`). Two or more frames play as an animation in `ui/ExerciseImage`.
 - `frontend/`: Next.js 15 (App Router) + React 19 + TypeScript + Tailwind 3
   - `lib/api.ts`: typed API client. It calls `/api/...` on the same origin; `app/api/[...path]/route.ts` proxies that to `BACKEND_URL` (default `http://localhost:8000`).
   - `middleware.ts`: one password (Basic Auth) when `APP_PASSWORD` is set; off in local dev. `/healthz` stays public.

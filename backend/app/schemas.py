@@ -32,6 +32,8 @@ class Exercise(ExerciseBase):
     id: str
     created_at: datetime
     set_count: int = 0
+    images: List[str] = []
+    image_source: Optional[str] = None
 
     class Config:
         from_attributes = True

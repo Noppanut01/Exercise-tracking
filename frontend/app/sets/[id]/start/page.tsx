@@ -5,13 +5,15 @@ import { useRouter } from "next/navigation";
 import api from "@/lib/api";
 import { localISODate } from "@/lib/dates";
 import { buildSteps, workTarget, type Step, type WorkStep } from "@/lib/session";
-import type { WorkoutLog, WorkoutSet, WorkoutStats } from "@/types";
+import type { Exercise, WorkoutLog, WorkoutSet, WorkoutStats } from "@/types";
+import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
 import { CATEGORY_META } from "@/components/ui/CategoryChip";
 import { CircularTimer } from "@/components/ui/CircularTimer";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
+import { ExerciseImage } from "@/components/ui/ExerciseImage";
 import { Icon } from "@/components/ui/Icon";
 import { IconButton } from "@/components/ui/IconButton";
 import { ProgressBar } from "@/components/ui/ProgressBar";
@@ -95,6 +97,8 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
   const [finished, setFinished] = useState(false);
   const [announce, setAnnounce] = useState("");
   const [quitOpen, setQuitOpen] = useState(false);
+  /** The exercise whose how-to picture is open. */
+  const [howTo, setHowTo] = useState<Exercise | null>(null);
   const pausedBeforeQuit = useRef(false);
   const startedAt = useRef(Date.now());
   const [elapsedMin, setElapsedMin] = useState(0);
@@ -350,7 +354,11 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
           <div className="flex-1 flex flex-col items-center justify-center gap-4">
             {clock && <CircularTimer total={clock.total} remaining={clock.left} mode="rest" paused={paused} />}
             <div className="flex items-center gap-3 w-full px-4 py-3 bg-surface-raised border-hairline border-border rounded-lg">
-              <Icon name={step.next.exercise.exercise.category} size={24} className={cat.text} />
+              {step.next.exercise.exercise.images.length > 0 ? (
+                <ExerciseImage srcs={step.next.exercise.exercise.images.map(api.mediaUrl.bind(api))} alt="" />
+              ) : (
+                <Icon name={step.next.exercise.exercise.category} size={24} className={cat.text} />
+              )}
               <div className="min-w-0">
                 <small className="block text-caption text-ink-muted">Next</small>
                 <b className="text-body-strong tabular-nums">
@@ -364,7 +372,7 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
         </>
       ) : step.exercise.type === "time" ? (
         <>
-          <ExerciseHeading step={step} subtitle={`Time · ${step.exercise.duration_seconds ?? 0}s`} />
+          <ExerciseHeading step={step} subtitle={`Time · ${step.exercise.duration_seconds ?? 0}s`} onShowHow={setHowTo} />
           <div className="flex-1 grid place-items-center">
             {clock && (
               <CircularTimer
@@ -389,6 +397,7 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
         <>
           <ExerciseHeading
             step={step}
+            onShowHow={setHowTo}
             subtitle={
               waiting
                 ? "Rest finished"
@@ -417,6 +426,15 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
         </>
       )}
 
+      <BottomSheet session open={howTo !== null} onClose={() => setHowTo(null)} title={howTo?.name ?? ""}>
+        {howTo && (
+          <div className="flex flex-col gap-3 pb-2">
+            <ExerciseImage size="full" srcs={howTo.images.map(api.mediaUrl.bind(api))} alt={`How to do ${howTo.name}`} />
+            {howTo.description && <p className="text-body text-ink-muted">{howTo.description}</p>}
+          </div>
+        )}
+      </BottomSheet>
+
       <ConfirmDialog
         open={quitOpen}
         session
@@ -431,12 +449,27 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
   );
 }
 
-function ExerciseHeading({ step, subtitle }: { step: WorkStep; subtitle: string }) {
+function ExerciseHeading({
+  step,
+  subtitle,
+  onShowHow,
+}: {
+  step: WorkStep;
+  subtitle: string;
+  /** Shown only when the exercise has a how-to picture. */
+  onShowHow: (exercise: Exercise) => void;
+}) {
+  const ex = step.exercise.exercise;
   return (
-    <div className="text-center">
-      <h1 className="text-title-lg">{step.exercise.exercise.name}</h1>
+    <div className="flex flex-col items-center text-center">
+      <h1 className="text-title-lg">{ex.name}</h1>
       <p className="text-ink-muted tabular-nums">{subtitle}</p>
       {step.exercise.notes && <p className="mt-1 text-small text-ink-muted">{step.exercise.notes}</p>}
+      {ex.images.length > 0 && (
+        <Button variant="secondary" size="lg" className="mt-3" onClick={() => onShowHow(ex)}>
+          Show how
+        </Button>
+      )}
     </div>
   );
 }

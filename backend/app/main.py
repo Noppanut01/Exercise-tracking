@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.database import init_db
-from app.routers import exercises, sets, logs, backup
+from app.routers import exercises, sets, logs, backup, media
 
 # Initialize database
 init_db()
@@ -36,6 +36,7 @@ app.include_router(exercises.router)
 app.include_router(sets.router)
 app.include_router(logs.router)
 app.include_router(backup.router)
+app.include_router(media.router)
 
 
 @app.get("/")

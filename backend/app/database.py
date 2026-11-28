@@ -42,6 +42,11 @@ def init_db():
 def _migrate():
     """Tiny additive migrations for existing SQLite files (create_all never alters tables)."""
     cols = {c["name"] for c in inspect(engine).get_columns("set_exercises")}
+    ex_cols = {c["name"] for c in inspect(engine).get_columns("exercises")}
     with engine.begin() as conn:
         if "rest_after_seconds" not in cols:
             conn.execute(text("ALTER TABLE set_exercises ADD COLUMN rest_after_seconds INTEGER DEFAULT 60"))
+        if "image_files" not in ex_cols:
+            conn.execute(text("ALTER TABLE exercises ADD COLUMN image_files TEXT"))
+        if "image_source" not in ex_cols:
+            conn.execute(text("ALTER TABLE exercises ADD COLUMN image_source VARCHAR(200)"))

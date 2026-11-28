@@ -11,10 +11,12 @@ type BottomSheetProps = {
   children: ReactNode;
   /** Pinned below the scrolling content. */
   actions?: ReactNode;
+  /** Inside a workout session: 64px close button. */
+  session?: boolean;
 };
 
 /** A panel from the bottom edge on phones; a centred dialog from 768px. */
-export function BottomSheet({ title, open, onClose, children, actions }: BottomSheetProps) {
+export function BottomSheet({ title, open, onClose, children, actions, session = false }: BottomSheetProps) {
   const panelRef = useModal(open, onClose);
   const titleId = useId();
   if (!open) return null;
@@ -37,7 +39,7 @@ export function BottomSheet({ title, open, onClose, children, actions }: BottomS
           <h2 id={titleId} className="text-heading">
             {title}
           </h2>
-          <IconButton icon="close" aria-label="Close" onClick={onClose} iconSize={22} />
+          <IconButton icon="close" aria-label="Close" onClick={onClose} iconSize={session ? 28 : 22} session={session} />
         </div>
         <div className="overflow-y-auto -mx-1 px-1 pb-1">{children}</div>
         {actions && <div className="flex flex-col gap-2 mt-4">{actions}</div>}

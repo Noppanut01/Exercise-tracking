@@ -4,6 +4,7 @@ from sqlalchemy import Column, String, Integer, Boolean, Text, DateTime, Foreign
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 import enum
+import json
 import uuid
 
 from app.database import Base
@@ -37,6 +38,10 @@ class Exercise(Base):
     name = Column(String(200), nullable=False, unique=True)
     category = Column(Enum(ExerciseCategory), nullable=False, default=ExerciseCategory.OTHER)
     description = Column(Text, nullable=True)
+    # How-to pictures: JSON list of file names in MEDIA_DIR. Two or more frames play as an animation.
+    image_files = Column(Text, nullable=True)
+    # Where they came from: "upload" or "library:<free-exercise-db id>".
+    image_source = Column(String(200), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     # Relationships
@@ -46,6 +51,10 @@ class Exercise(Base):
     def set_count(self) -> int:
         """Number of distinct sets that use this exercise."""
         return len({se.set_id for se in self.set_exercises})
+
+    @property
+    def images(self) -> list[str]:
+        return json.loads(self.image_files) if self.image_files else []
 
 
 class Set(Base):

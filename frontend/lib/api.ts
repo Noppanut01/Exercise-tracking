@@ -14,7 +14,8 @@ import type {
   WorkoutLogCreate,
   WorkoutLogUpdate,
   WorkoutStats,
-  ExerciseCategory
+  ExerciseCategory,
+  LibraryExercise
 } from "@/types";
 
 // Same-origin proxy (app/api/[...path]/route.ts) by default. Set NEXT_PUBLIC_API_URL
@@ -84,6 +85,40 @@ class APIClient {
     return this.request<void>(`/exercises/${id}`, {
       method: "DELETE",
     });
+  }
+
+  // ==================== Exercise pictures ====================
+
+  /** URL of a stored picture (served by the backend through the same /api proxy). */
+  mediaUrl(name: string): string {
+    return `${this.baseURL}/media/${name}`;
+  }
+
+  async searchLibrary(q: string): Promise<LibraryExercise[]> {
+    return this.request<LibraryExercise[]>(`/library/search?q=${encodeURIComponent(q)}`);
+  }
+
+  async setLibraryImage(exerciseId: string, libraryId: string): Promise<Exercise> {
+    return this.request<Exercise>(`/exercises/${exerciseId}/image/library`, {
+      method: "POST",
+      body: JSON.stringify({ library_id: libraryId }),
+    });
+  }
+
+  async uploadExerciseImage(exerciseId: string, file: Blob, filename: string): Promise<Exercise> {
+    const body = new FormData();
+    body.append("file", file, filename);
+    // No JSON Content-Type here: the browser sets the multipart boundary.
+    const res = await fetch(`${this.baseURL}/exercises/${exerciseId}/image`, { method: "POST", body });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: res.statusText }));
+      throw new Error(err.detail || `HTTP ${res.status}`);
+    }
+    return res.json();
+  }
+
+  async removeExerciseImage(exerciseId: string): Promise<Exercise> {
+    return this.request<Exercise>(`/exercises/${exerciseId}/image`, { method: "DELETE" });
   }
 
   // ==================== Sets ====================

@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session, selectinload
 from typing import List
 
 from app.database import get_db
+from app.media import delete_files
 from app.models import Exercise, ExerciseCategory
 from app.schemas import Exercise as ExerciseSchema, ExerciseCreate, ExerciseUpdate
 
@@ -97,7 +98,9 @@ def delete_exercise(exercise_id: str, db: Session = Depends(get_db)):
     if not exercise:
         raise HTTPException(status_code=404, detail="Exercise not found")
 
+    files = exercise.images
     db.delete(exercise)
     db.commit()
+    delete_files(files)
 
     return None

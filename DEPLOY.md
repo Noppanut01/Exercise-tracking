@@ -52,11 +52,15 @@ Health checks: backend `/health`, frontend `/healthz` (public, shows no data).
 ## Backup
 
 Open `https://<your-domain>/api/backup` (signed in). It downloads
-`workout-YYYY-MM-DD.db`, a consistent SQLite snapshot taken while the app runs.
-Do this now and then; Railway volumes aren't backed up by this app.
+`workout-YYYY-MM-DD.zip`: `workout.db` (a consistent SQLite snapshot taken while the app
+runs) and `media/` (exercise pictures). Do this now and then; Railway volumes aren't
+backed up by this app.
 
-There's no restore button yet. To restore, replace `/data/workout.db` on the volume
-with a backup file and restart the backend.
+There's no restore button yet. To restore, put `workout.db` and `media/` back in `/data`
+on the volume and restart the backend.
+
+Exercise pictures from the library are copied from GitHub (free-exercise-db) when you pick
+them, so the backend needs outbound internet; after that they're served from the volume.
 
 ## Run the production build locally
 

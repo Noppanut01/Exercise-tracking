@@ -15,6 +15,19 @@ export interface Exercise {
   created_at: string;
   /** Number of sets that use this exercise. */
   set_count: number;
+  /** How-to picture file names (see api.mediaUrl). Two or more frames play as an animation. */
+  images: string[];
+  /** "upload" or "library:<free-exercise-db id>". */
+  image_source?: string | null;
+}
+
+/** A search hit in the free-exercise-db picture library. Image URLs are previews on GitHub. */
+export interface LibraryExercise {
+  id: string;
+  name: string;
+  category?: string;
+  equipment?: string | null;
+  images: string[];
 }
 
 export interface ExerciseCreate {

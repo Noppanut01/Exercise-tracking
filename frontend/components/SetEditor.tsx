@@ -7,7 +7,8 @@ import type { Exercise, ExerciseType, SetExerciseCreate } from "@/types";
 import { AppBar } from "@/components/ui/AppBar";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
-import { CATEGORY_META, CategoryChip } from "@/components/ui/CategoryChip";
+import { CATEGORY_META } from "@/components/ui/CategoryChip";
+import { ExerciseImage } from "@/components/ui/ExerciseImage";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
@@ -251,7 +252,7 @@ export function SetEditor({ setId }: { setId?: string }) {
                       >
                         <div className="flex items-center gap-2">
                           <ReorderHandle {...reorder.handleProps(i, label)} />
-                          <CategoryChip form="icon" category={r.exercise.category} />
+                          <ExerciseImage srcs={r.exercise.images.map(api.mediaUrl.bind(api))} alt="" category={r.exercise.category} />
                           <span className="flex-1 min-w-0 text-body-strong">
                             <span className="tabular-nums">{i + 1}</span> · {r.exercise.name}
                           </span>
@@ -368,7 +369,7 @@ export function SetEditor({ setId }: { setId?: string }) {
             {library.map((e) => (
               <ListRow
                 key={e.id}
-                lead={<CategoryChip form="icon" category={e.category} />}
+                lead={<ExerciseImage srcs={e.images.map(api.mediaUrl.bind(api))} alt="" category={e.category} />}
                 title={e.name}
                 subtitle={CATEGORY_META[e.category].label}
                 onPress={() => addExercise(e)}

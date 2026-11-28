@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/Button";
 import { CATEGORY_META, CATEGORY_ORDER, CategoryChip } from "@/components/ui/CategoryChip";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { ExerciseImage } from "@/components/ui/ExerciseImage";
+import { PicturePicker, type PictureChange } from "@/components/PicturePicker";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { IconButton } from "@/components/ui/IconButton";
 import { Input } from "@/components/ui/Input";
@@ -36,6 +38,7 @@ export default function ExercisesPage() {
   const [nameError, setNameError] = useState<string>();
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [picture, setPicture] = useState<PictureChange>({ kind: "keep" });
 
   // Row overflow sheet and delete confirm
   const [menuFor, setMenuFor] = useState<Exercise | null>(null);
@@ -70,6 +73,7 @@ export default function ExercisesPage() {
     setForm({ name: "", category: filter === "all" ? "strength" : filter, description: "" });
     setNameError(undefined);
     setSaveError(null);
+    setPicture({ kind: "keep" });
     setEditing("new");
   };
 
@@ -78,6 +82,7 @@ export default function ExercisesPage() {
     setForm({ name: e.name, category: e.category, description: e.description ?? "" });
     setNameError(undefined);
     setSaveError(null);
+    setPicture({ kind: "keep" });
     setEditing(e);
   };
 
@@ -88,28 +93,38 @@ export default function ExercisesPage() {
       setNameError("Give the exercise a name.");
       return;
     }
+    let saved: Exercise | null = null;
+    const isNew = !(editing && editing !== "new");
     try {
       setSaving(true);
       setSaveError(null);
       if (editing && editing !== "new") {
-        const updated = await api.updateExercise(editing.id, {
+        saved = await api.updateExercise(editing.id, {
           name,
           category: form.category,
           description: form.description.trim(),
         });
-        setExercises((prev) => sortByName(prev.map((x) => (x.id === updated.id ? updated : x))));
-        setToast("Exercise saved");
       } else {
-        const created = await api.createExercise({
+        saved = await api.createExercise({
           name,
           category: form.category,
           description: form.description.trim() || undefined,
         });
-        setExercises((prev) => sortByName([...prev, created]));
-        setToast("Exercise added");
       }
+      saved = await applyPicture(saved, picture);
+      const done = saved;
+      setExercises((prev) => sortByName([...prev.filter((x) => x.id !== done.id), done]));
+      setToast(isNew ? "Exercise added" : "Exercise saved");
       setEditing(null);
     } catch (err) {
+      if (saved) {
+        // The exercise saved; only the picture failed. Keep the sheet open on the saved exercise.
+        const done = saved;
+        setExercises((prev) => sortByName([...prev.filter((x) => x.id !== done.id), done]));
+        setEditing(done);
+        setSaveError(`The exercise is saved, but the picture wasn't. ${err instanceof Error ? err.message : ""}`.trim());
+        return;
+      }
       const msg = err instanceof Error ? err.message : "";
       if (msg.includes("already exists")) setNameError("You already have an exercise with this name.");
       else setSaveError("Couldn't save. Nothing was changed; try again.");
@@ -194,7 +209,7 @@ export default function ExercisesPage() {
                 {visible.map((e) => (
                   <ListRow
                     key={e.id}
-                    lead={<CategoryChip form="icon" category={e.category} />}
+                    lead={<ExerciseImage srcs={e.images.map(api.mediaUrl.bind(api))} alt="" category={e.category} />}
                     title={e.name}
                     subtitle={usedIn(e.set_count)}
                     onPress={() => openEdit(e)}
@@ -250,6 +265,12 @@ export default function ExercisesPage() {
               ))}
             </div>
           </div>
+          <PicturePicker
+            current={editing && editing !== "new" ? editing.images.map(api.mediaUrl.bind(api)) : []}
+            change={picture}
+            onChange={setPicture}
+            exerciseName={form.name}
+          />
           <Textarea
             label="Description (optional)"
             value={form.description}
@@ -300,6 +321,19 @@ export default function ExercisesPage() {
       <Toast message={toast} onDismiss={dismissToast} />
     </>
   );
+}
+
+async function applyPicture(ex: Exercise, change: PictureChange): Promise<Exercise> {
+  switch (change.kind) {
+    case "library":
+      return api.setLibraryImage(ex.id, change.id);
+    case "upload":
+      return api.uploadExerciseImage(ex.id, change.blob, change.filename);
+    case "remove":
+      return ex.images.length > 0 ? api.removeExerciseImage(ex.id) : ex;
+    default:
+      return ex;
+  }
 }
 
 function sortByName(list: Exercise[]): Exercise[] {
