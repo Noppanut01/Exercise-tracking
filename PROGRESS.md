@@ -20,7 +20,7 @@ Newest entries go at the top of the log. Keep "Next up" current.
 | Automated tests | ⏳ None |
 
 ## Next up (in order)
-1. **Deploy on Railway** (owner): follow `DEPLOY.md`. Decide the branch first: `main` still has the old app, so merge this branch or point the services at it.
+1. **Deploy on Railway** (owner): follow `DEPLOY.md`, deploying from `main`.
 2. After the first deploy: check the password prompt on the phone, log a day, download `/api/backup`.
 
 ## Known issues / tech debt
@@ -41,6 +41,10 @@ Newest entries go at the top of the log. Keep "Next up" current.
 - The day note on History is the rest-day note only (`rest_day_note`). Workout days have per-set notes (set from the session), shown read-only in the day sheet.
 
 ## Log
+
+### 2026-11-28 (local), merged into main
+- Merged `claude/read-context-md-m0fcE` into `main` (merge commit `e9f0e5b`, no conflicts; main had no changes of its own). `main` is now the deploy branch; keep working on the feature branch and merge when ready to go live.
+- `CLAUDE.md` and `DEPLOY.md` updated to say so.
 
 ### 2026-11-28 (local), deployment prep (Railway)
 - Owner chose Railway + one password.
