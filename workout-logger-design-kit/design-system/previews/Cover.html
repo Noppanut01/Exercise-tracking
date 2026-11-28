@@ -1,0 +1,67 @@
+<!-- @dsCard height=300 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Workout Logger</title>
+<style>
+  html, body { margin:0; height:100%; }
+  body { background:var(--surface); color:var(--ink); font-family:var(--font-sans); overflow:hidden; }
+  .cover { position:relative; height:300px; overflow:hidden; }
+  .art { position:absolute; top:0; left:480px; width:480px; height:300px; overflow:hidden; }
+  .art svg { display:block; width:480px; height:300px; }
+  .brand { fill:var(--primary); }
+  .deep { fill:var(--ink); }
+  .calm { fill:var(--rest-soft); }
+  .flame { fill:var(--streak); }
+  .blk-xl { rx:var(--radius-xl); }
+  .blk-lg { rx:var(--radius-lg); }
+  .chain { fill:var(--primary-soft); }
+  .day { fill:var(--primary); }
+  .day-rest { fill:var(--rest-soft); stroke:var(--rest); stroke-width:2; stroke-dasharray:4 3; }
+  .day-cut { fill:var(--surface); }
+  .day-empty { fill:none; stroke:var(--on-primary); stroke-width:2; opacity:.55; }
+  .words { position:absolute; left:var(--space-6); bottom:var(--space-6); max-width:440px; }
+  .name { margin:0; font-size:96px; line-height:.95; font-weight:700; letter-spacing:-.02em; color:var(--ink); }
+  .tag { margin:var(--space-3) 0 0 4px; font-size:14px; line-height:20px; color:var(--ink-muted); }
+</style>
+</head>
+<body>
+<div class="cover">
+<div class="art" aria-hidden="true">
+<svg viewBox="0 0 480 300" width="480" height="300">
+<!--
+  blocks      primary 192×248 bled off the top (the brand, largest) · ink 256×220 bleeding off the right · rest-soft 192×40 · streak disc ⌀96 bleeding off the top-right — ≈40% of 960×300
+  arrangement one tall primary slab with satellites; space-4 gutters; bottoms on one line space-6 above the edge
+  pattern     discs + chain, from the History calendar ("consecutive kept days are joined by a primary-soft bar"): a week of 28px day discs at a space-10 pitch across the ink block (5 workout, 1 rest, 1 pending), and a cut-out week in the primary slab
+  scales      gutters space-4; pitch space-10; disc ⌀28 = radius-full; chain 6px; corners radius-xl (slab, ink) and radius-lg (rest band)
+-->
+<rect class="brand blk-xl" x="16" y="-24" width="192" height="248" rx="24"/>
+<rect class="calm blk-lg" x="16" y="236" width="192" height="40" rx="16"/>
+<rect class="deep blk-xl" x="224" y="56" width="272" height="220" rx="24"/>
+<circle class="flame" cx="432" cy="8" r="48"/>
+<!-- week across the ink block -->
+<rect class="chain" x="252" y="163" width="200" height="6"/>
+<circle class="day" cx="252" cy="166" r="14"/>
+<circle class="day" cx="292" cy="166" r="14"/>
+<circle class="day-rest" cx="332" cy="166" r="13"/>
+<circle class="day" cx="372" cy="166" r="14"/>
+<circle class="day" cx="412" cy="166" r="14"/>
+<circle class="day" cx="452" cy="166" r="14"/>
+<!-- cut-out week in the slab -->
+<circle class="day-cut" cx="52" cy="184" r="14"/>
+<circle class="day-cut" cx="92" cy="184" r="14"/>
+<circle class="day-cut" cx="132" cy="184" r="14"/>
+<circle class="day-empty" cx="172" cy="184" r="13"/>
+<circle class="day-cut" cx="52" cy="144" r="14"/>
+<circle class="day-empty" cx="92" cy="144" r="13"/>
+<circle class="day-cut" cx="132" cy="144" r="14"/>
+</svg>
+</div>
+<div class="words">
+<h1 class="name">Workout<br>Logger</h1>
+<p class="tag">Build your sets. Keep your streak. Rest days count.</p>
+</div>
+</div>
+</body>
+</html>
