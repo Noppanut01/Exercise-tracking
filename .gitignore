@@ -35,3 +35,6 @@ Thumbs.db
 
 # Next.js generated
 next-env.d.ts
+
+# Local exercise pictures (live next to the DB, like data/*.db)
+data/media/
