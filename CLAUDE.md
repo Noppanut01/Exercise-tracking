@@ -9,14 +9,14 @@ A single-user web app to:
    - **reps**: `reps` × `sets`, with `rest_seconds` between sets
    - **time**: `duration_seconds`
    - Plus `rest_seconds` (rest before the next exercise) and optional `notes`.
-3. **Log each day** as a workout day (one or more completed sets) or a **planned rest day**.
+3. **Log each day** as a workout day (one or more completed sets, or an **activity** logged by hand: a run, a badminton game, with time, optional distance and a note) or a **planned rest day**.
 4. Track **streaks** and stats.
 5. Run a set in a **workout session** with a built-in timer (see the timer rules below).
 
 The full product spec is in `CONTEXT.md`. The design system lives in `design-system/` (see **UI rules** below); `DESIGN_SYSTEM_PROMPT.md` is the brief it was generated from.
 
 ## Product rules (decided by the owner — don't change without asking)
-- **Streak = lenient mode**: a workout day adds +1, a logged rest day keeps the streak but doesn't add to it, and a day with no log (or a non-rest log with no sets) breaks it. An unlogged *today* doesn't break the streak. Implemented in `calculate_streaks()` in `backend/app/routers/logs.py`.
+- **Streak = lenient mode**: a workout day (a completed set **or a hand-logged activity**, owner 2026-11-29) adds +1, a logged rest day keeps the streak but doesn't add to it, and a day with no log (or a non-rest log with nothing in it) breaks it. An unlogged *today* doesn't break the streak. Implemented in `calculate_streaks()` in `backend/app/routers/logs.py`.
 - **Workout session timer behavior**:
   - Time-based exercise: the countdown starts **automatically** and moves on by itself when done.
   - Reps-based exercise: the user taps **Done** after each set. Rest then counts down automatically, and the user taps to **start the next set**. Never auto-advance a reps exercise.
@@ -27,7 +27,7 @@ The full product spec is in `CONTEXT.md`. The design system lives in `design-sys
 ## Stack and layout
 - `backend/`: FastAPI + SQLAlchemy 2 + SQLite (Python 3.11+)
   - `app/main.py` creates the app, CORS, and runs `init_db()` (auto-creates tables)
-  - `app/models.py`: Exercise, Set, SetExercise, WorkoutLog, WorkoutLogSet
+  - `app/models.py`: Exercise, Set, SetExercise, WorkoutLog, WorkoutLogSet, Activity (hand-logged: `POST/DELETE /logs/{date}/activities`; copies the exercise name; making a day a rest day clears them)
   - `app/schemas.py`: Pydantic v2 schemas
   - `app/routers/`: `exercises.py`, `sets.py`, `logs.py` (logs also has `GET /logs/stats/summary`)
   - The DB file is `$DATABASE_DIR/workout.db`. The default `../data` resolves to `<repo>/data/workout.db` when run from `backend/`. It's gitignored.

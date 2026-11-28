@@ -125,6 +125,26 @@ export interface WorkoutLogSet {
   notes?: string;
 }
 
+/** Something done away from the app (a run, a game), logged by hand. Counts like a completed set. */
+export interface Activity {
+  id: string;
+  exercise_id?: string | null;
+  /** Copied when logged, so it survives renames and deletes. */
+  exercise_name: string;
+  category: ExerciseCategory;
+  duration_seconds: number;
+  distance_km?: number | null;
+  notes?: string | null;
+  created_at: string;
+}
+
+export interface ActivityCreate {
+  exercise_id: string;
+  duration_minutes: number;
+  distance_km?: number | null;
+  notes?: string;
+}
+
 export interface WorkoutLog {
   id: string;
   date: string;
@@ -132,6 +152,7 @@ export interface WorkoutLog {
   rest_day_note?: string;
   created_at: string;
   completed_sets: WorkoutLogSet[];
+  activities: Activity[];
 }
 
 export interface WorkoutLogCreate {

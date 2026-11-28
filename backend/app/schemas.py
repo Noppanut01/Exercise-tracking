@@ -155,6 +155,28 @@ class WorkoutLogUpdate(BaseModel):
     completed_sets: Optional[List[WorkoutLogSetCreate]] = None
 
 
+class ActivityCreate(BaseModel):
+    """An activity done away from the app, logged by hand."""
+    exercise_id: str
+    duration_minutes: int = Field(..., ge=1, le=1440)
+    distance_km: Optional[float] = Field(None, gt=0, le=1000)
+    notes: Optional[str] = None
+
+
+class Activity(BaseModel):
+    id: str
+    exercise_id: Optional[str] = None
+    exercise_name: str
+    category: ExerciseCategory
+    duration_seconds: int
+    distance_km: Optional[float] = None
+    notes: Optional[str] = None
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
 class WorkoutLog(BaseModel):
     """Workout log response schema."""
     id: str
@@ -163,6 +185,7 @@ class WorkoutLog(BaseModel):
     rest_day_note: Optional[str] = None
     created_at: datetime
     completed_sets: List[WorkoutLogSetInLog] = []
+    activities: List[Activity] = []
 
     class Config:
         from_attributes = True

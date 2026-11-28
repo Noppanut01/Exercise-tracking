@@ -1,6 +1,6 @@
 """SQLAlchemy database models."""
 
-from sqlalchemy import Column, String, Integer, Boolean, Text, DateTime, ForeignKey, Enum, Date
+from sqlalchemy import Column, String, Integer, Boolean, Text, DateTime, ForeignKey, Enum, Date, Float
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 import enum
@@ -117,6 +117,7 @@ class WorkoutLog(Base):
 
     # Relationships
     workout_log_sets = relationship("WorkoutLogSet", back_populates="log", cascade="all, delete-orphan", order_by="WorkoutLogSet.completed_at")
+    activities = relationship("Activity", back_populates="log", cascade="all, delete-orphan", order_by="Activity.created_at")
 
 
 class WorkoutLogSet(Base):
@@ -132,3 +133,24 @@ class WorkoutLogSet(Base):
     # Relationships
     log = relationship("WorkoutLog", back_populates="workout_log_sets")
     set = relationship("Set", back_populates="workout_log_sets")
+
+
+class Activity(Base):
+    """Something done away from the app (a run, a badminton game), logged by hand.
+
+    Counts toward the day like a completed set. The exercise name is copied so the
+    history survives if the exercise is later renamed or deleted.
+    """
+    __tablename__ = "activities"
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    log_id = Column(String, ForeignKey("workout_logs.id", ondelete="CASCADE"), nullable=False)
+    exercise_id = Column(String, ForeignKey("exercises.id", ondelete="SET NULL"), nullable=True)
+    exercise_name = Column(String(200), nullable=False)
+    category = Column(Enum(ExerciseCategory), nullable=False, default=ExerciseCategory.OTHER)
+    duration_seconds = Column(Integer, nullable=False)
+    distance_km = Column(Float, nullable=True)
+    notes = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    log = relationship("WorkoutLog", back_populates="activities")

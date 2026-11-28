@@ -9,6 +9,8 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { FieldMessage } from "@/components/ui/FieldMessage";
 import { Icon } from "@/components/ui/Icon";
+import { CategoryChip } from "@/components/ui/CategoryChip";
+import { activitySummary } from "@/lib/days";
 import { IconButton } from "@/components/ui/IconButton";
 import { List } from "@/components/ui/List";
 import { ListRow } from "@/components/ui/ListRow";
@@ -60,7 +62,8 @@ export function DaySheet({ date, log, sets, onClose, onSaved }: DaySheetProps) {
   if (!date) return null;
 
   const loggedSets = log && !log.is_rest_day ? log.completed_sets.length : 0;
-  const canSave = mode === "rest" || entries.length > 0;
+  const activities = log && !log.is_rest_day ? log.activities : [];
+  const canSave = mode === "rest" || entries.length > 0 || activities.length > 0;
 
   const save = async () => {
     setSaving(true);
@@ -101,7 +104,7 @@ export function DaySheet({ date, log, sets, onClose, onSaved }: DaySheetProps) {
   };
 
   // Turning a day with logged sets into a rest day removes those sets: confirm first.
-  const onSave = () => (mode === "rest" && loggedSets > 0 ? setConfirm("rest") : save());
+  const onSave = () => (mode === "rest" && loggedSets + activities.length > 0 ? setConfirm("rest") : save());
 
   return (
     <>
@@ -168,7 +171,20 @@ export function DaySheet({ date, log, sets, onClose, onSaved }: DaySheetProps) {
                   ))}
                 </List>
               ) : (
-                <p className="text-small text-ink-muted">No sets on this day yet.</p>
+                activities.length === 0 && <p className="text-small text-ink-muted">No sets on this day yet.</p>
+              )}
+
+              {activities.length > 0 && (
+                <List label="Activities">
+                  {activities.map((a) => (
+                    <ListRow
+                      key={a.id}
+                      lead={<CategoryChip form="icon" category={a.category} />}
+                      title={a.exercise_name}
+                      subtitle={[activitySummary(a), a.notes].filter(Boolean).join(" · ")}
+                    />
+                  ))}
+                </List>
               )}
 
               {picking ? (
@@ -216,7 +232,12 @@ export function DaySheet({ date, log, sets, onClose, onSaved }: DaySheetProps) {
       <ConfirmDialog
         open={confirm === "rest"}
         title="Make it a rest day?"
-        body={`The ${loggedSets} ${loggedSets === 1 ? "set" : "sets"} logged on this day will be removed.`}
+        body={`${[
+          loggedSets > 0 && `${loggedSets} ${loggedSets === 1 ? "set" : "sets"}`,
+          activities.length > 0 && `${activities.length} ${activities.length === 1 ? "activity" : "activities"}`,
+        ]
+          .filter(Boolean)
+          .join(" and ")} logged on this day will be removed.`}
         confirmLabel="Make rest day"
         cancelLabel="Keep sets"
         loading={saving}

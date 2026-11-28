@@ -15,7 +15,8 @@ import type {
   WorkoutLogUpdate,
   WorkoutStats,
   ExerciseCategory,
-  LibraryExercise
+  LibraryExercise,
+  ActivityCreate
 } from "@/types";
 
 // Same-origin proxy (app/api/[...path]/route.ts) by default. Set NEXT_PUBLIC_API_URL
@@ -183,6 +184,19 @@ class APIClient {
       method: "PUT",
       body: JSON.stringify(data),
     });
+  }
+
+  /** Log an activity on a day. Creates the day's log; a rest day becomes a workout day. */
+  async addActivity(date: string, data: ActivityCreate): Promise<WorkoutLog> {
+    return this.request<WorkoutLog>(`/logs/${date}/activities`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  }
+
+  /** Returns null when the day was left empty and its log was removed. */
+  async removeActivity(date: string, activityId: string): Promise<WorkoutLog | null> {
+    return this.request<WorkoutLog | null>(`/logs/${date}/activities/${activityId}`, { method: "DELETE" });
   }
 
   async deleteLog(date: string): Promise<void> {

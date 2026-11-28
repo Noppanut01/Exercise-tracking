@@ -34,7 +34,7 @@ def get_db():
 
 def init_db():
     """Initialize database - create all tables."""
-    from app.models import Exercise, Set, SetExercise, WorkoutLog, WorkoutLogSet
+    from app.models import Activity, Exercise, Set, SetExercise, WorkoutLog, WorkoutLogSet  # noqa: F401 (registers tables)
     Base.metadata.create_all(bind=engine)
     _migrate()
 

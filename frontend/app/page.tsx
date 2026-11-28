@@ -7,7 +7,9 @@ import type { WorkoutLog, WorkoutStats } from "@/types";
 import { AppBar } from "@/components/ui/AppBar";
 import { Button } from "@/components/ui/Button";
 import { CalendarDay } from "@/components/ui/CalendarDay";
-import { DAY_WORDS, dayState } from "@/lib/days";
+import { DAY_WORDS, activitySummary, dayState } from "@/lib/days";
+import { ActivitySheet } from "@/components/ActivitySheet";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { List } from "@/components/ui/List";
 import { ListRow } from "@/components/ui/ListRow";
@@ -58,7 +60,7 @@ export default function HomePage() {
   const todayLog = logs.find((l) => l.date === today);
   const todayState: TodayState = todayLog?.is_rest_day
     ? "rest"
-    : todayLog && todayLog.completed_sets.length > 0
+    : todayLog && (todayLog.completed_sets.length > 0 || todayLog.activities.length > 0)
       ? "done"
       : "pending";
   const streak = stats?.current_streak ?? 0;
@@ -69,6 +71,26 @@ export default function HomePage() {
       : streakState === "pending"
         ? `Current streak ${streak} days, log today to keep it`
         : "No current streak. Start a streak today";
+
+  const [activityOpen, setActivityOpen] = useState(false);
+  const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
+  const [removeBusy, setRemoveBusy] = useState(false);
+
+  const removeActivity = async () => {
+    if (!removing) return;
+    try {
+      setRemoveBusy(true);
+      await api.removeActivity(today, removing.id);
+      setToast("Activity removed");
+      setRemoving(null);
+      await load();
+    } catch {
+      setRemoving(null);
+      setError("Couldn't remove the activity. Try again.");
+    } finally {
+      setRemoveBusy(false);
+    }
+  };
 
   const markRestDay = async () => {
     try {
@@ -118,6 +140,14 @@ export default function HomePage() {
               logHref="/sets"
               onRestDay={markRestDay}
               restLoading={restBusy}
+              activities={
+                todayLog?.activities.map((a) => ({ id: a.id, name: a.exercise_name, detail: activitySummary(a) })) ?? []
+              }
+              onLogActivity={() => setActivityOpen(true)}
+              onRemoveActivity={(id) => {
+                const a = todayLog?.activities.find((x) => x.id === id);
+                if (a) setRemoving({ id, name: a.exercise_name });
+              }}
             />
 
             <div className="grid grid-cols-2 gap-3">
@@ -184,6 +214,26 @@ export default function HomePage() {
         )}
       </div>
 
+      <ActivitySheet
+        open={activityOpen}
+        date={today}
+        onClose={() => setActivityOpen(false)}
+        onSaved={(_, name) => {
+          setActivityOpen(false);
+          setToast(`${name} logged`);
+          load();
+        }}
+      />
+      <ConfirmDialog
+        open={removing !== null}
+        title={`Remove ${removing?.name ?? "activity"}?`}
+        body="It comes off today's log. Your streak may change."
+        confirmLabel="Remove activity"
+        cancelLabel="Keep it"
+        loading={removeBusy}
+        onConfirm={removeActivity}
+        onCancel={() => setRemoving(null)}
+      />
       <Toast message={toast} onDismiss={dismissToast} />
     </>
   );

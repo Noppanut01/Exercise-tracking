@@ -14,7 +14,7 @@ export const DAY_WORDS: Record<DayState, string> = {
 export function dayState(log: WorkoutLog | undefined, iso: string, today: string): DayState {
   if (iso > today) return "future";
   if (log?.is_rest_day) return "rest";
-  if (log && log.completed_sets.length > 0) return "workout";
+  if (log && (log.completed_sets.length > 0 || log.activities.length > 0)) return "workout";
   return iso === today ? "open" : "missed";
 }
 
@@ -48,4 +48,11 @@ export function streakAt(iso: string, stateOf: (d: string) => DayState): number 
     if (n > 3660) break;
   }
   return n;
+}
+
+/** "45 min · 5.2 km" for an activity. */
+export function activitySummary(a: { duration_seconds: number; distance_km?: number | null }): string {
+  const min = Math.round(a.duration_seconds / 60);
+  const time = min >= 60 ? `${Math.floor(min / 60)} h ${min % 60 ? `${min % 60} min` : ""}`.trim() : `${min} min`;
+  return a.distance_km ? `${time} · ${+a.distance_km.toFixed(2)} km` : time;
 }

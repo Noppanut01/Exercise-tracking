@@ -8,8 +8,9 @@ from datetime import date, datetime, timedelta
 
 from app.clock import today as app_today
 from app.database import get_db
-from app.models import WorkoutLog, WorkoutLogSet, Set
+from app.models import Activity, Exercise, WorkoutLog, WorkoutLogSet, Set
 from app.schemas import (
+    ActivityCreate,
     WorkoutLog as WorkoutLogSchema,
     WorkoutLogCreate,
     WorkoutLogUpdate,
@@ -20,7 +21,29 @@ router = APIRouter(prefix="/logs", tags=["logs"])
 
 
 def is_workout_day(log: WorkoutLog) -> bool:
-    return not log.is_rest_day and len(log.workout_log_sets) > 0
+    """A completed set or a hand-logged activity makes a workout day (owner, 2026-11-29)."""
+    return not log.is_rest_day and (len(log.workout_log_sets) > 0 or len(log.activities) > 0)
+
+
+def serialize_log(log: WorkoutLog) -> dict:
+    return {
+        "id": log.id,
+        "date": log.date,
+        "is_rest_day": log.is_rest_day,
+        "rest_day_note": log.rest_day_note,
+        "created_at": log.created_at,
+        "completed_sets": [
+            {
+                "id": ls.id,
+                "set_id": ls.set_id,
+                "set_name": ls.set.name,
+                "completed_at": ls.completed_at,
+                "notes": ls.notes,
+            }
+            for ls in log.workout_log_sets
+        ],
+        "activities": list(log.activities),
+    }
 
 
 def calculate_streaks(logs: List[WorkoutLog], today: date) -> tuple[int, int]:
@@ -64,29 +87,7 @@ def list_logs(
 
     logs = query.order_by(WorkoutLog.date.desc()).limit(limit).all()
 
-    # Build response with set details
-    result = []
-    for log in logs:
-        completed_sets_data = []
-        for log_set in log.workout_log_sets:
-            completed_sets_data.append({
-                "id": log_set.id,
-                "set_id": log_set.set_id,
-                "set_name": log_set.set.name,
-                "completed_at": log_set.completed_at,
-                "notes": log_set.notes
-            })
-
-        result.append({
-            "id": log.id,
-            "date": log.date,
-            "is_rest_day": log.is_rest_day,
-            "rest_day_note": log.rest_day_note,
-            "created_at": log.created_at,
-            "completed_sets": completed_sets_data
-        })
-
-    return result
+    return [serialize_log(log) for log in logs]
 
 
 @router.get("/{log_date}", response_model=WorkoutLogSchema)
@@ -97,25 +98,7 @@ def get_log(log_date: date, db: Session = Depends(get_db)):
     if not log:
         raise HTTPException(status_code=404, detail="No log found for this date")
 
-    # Build response with set details
-    completed_sets_data = []
-    for log_set in log.workout_log_sets:
-        completed_sets_data.append({
-            "id": log_set.id,
-            "set_id": log_set.set_id,
-            "set_name": log_set.set.name,
-            "completed_at": log_set.completed_at,
-            "notes": log_set.notes
-        })
-
-    return {
-        "id": log.id,
-        "date": log.date,
-        "is_rest_day": log.is_rest_day,
-        "rest_day_note": log.rest_day_note,
-        "created_at": log.created_at,
-        "completed_sets": completed_sets_data
-    }
+    return serialize_log(log)
 
 
 @router.post("/", response_model=WorkoutLogSchema, status_code=201)
@@ -178,6 +161,9 @@ def update_log(
     # Update basic fields
     if log_data.is_rest_day is not None:
         log.is_rest_day = log_data.is_rest_day
+        if log.is_rest_day:
+            # A planned rest day has no activities (the day sheet confirms this first).
+            log.activities.clear()
     if log_data.rest_day_note is not None:
         log.rest_day_note = log_data.rest_day_note
 
@@ -249,17 +235,11 @@ def get_stats(db: Session = Depends(get_db)):
     # Workouts this month
     today = app_today()
     first_of_month = date(today.year, today.month, 1)
-    workouts_this_month = db.query(func.count(WorkoutLog.id)).filter(
-        WorkoutLog.date >= first_of_month,
-        WorkoutLog.is_rest_day == False
-    ).scalar() or 0
+    workouts_this_month = sum(1 for log in workout_logs if first_of_month <= log.date <= today)
 
     # Workouts this week
     start_of_week = today - timedelta(days=today.weekday())
-    workouts_this_week = db.query(func.count(WorkoutLog.id)).filter(
-        WorkoutLog.date >= start_of_week,
-        WorkoutLog.is_rest_day == False
-    ).scalar() or 0
+    workouts_this_week = sum(1 for log in workout_logs if start_of_week <= log.date <= today)
 
     return {
         "total_workouts": total_workouts,
@@ -271,3 +251,52 @@ def get_stats(db: Session = Depends(get_db)):
         "workouts_this_month": workouts_this_month,
         "workouts_this_week": workouts_this_week
     }
+
+
+# ==================== Activities (logged by hand) ====================
+
+@router.post("/{log_date}/activities", response_model=WorkoutLogSchema, status_code=201)
+def add_activity(log_date: date, data: ActivityCreate, db: Session = Depends(get_db)):
+    """Log a run, a game, etc. Creates the day's log if needed; a rest day becomes a workout day."""
+    exercise = db.query(Exercise).filter(Exercise.id == data.exercise_id).first()
+    if not exercise:
+        raise HTTPException(status_code=404, detail="Exercise not found")
+
+    log = db.query(WorkoutLog).filter(WorkoutLog.date == log_date).first()
+    if not log:
+        log = WorkoutLog(date=log_date, is_rest_day=False)
+        db.add(log)
+        db.flush()
+    elif log.is_rest_day:
+        log.is_rest_day = False
+
+    db.add(Activity(
+        log_id=log.id,
+        exercise_id=exercise.id,
+        exercise_name=exercise.name,
+        category=exercise.category,
+        duration_seconds=data.duration_minutes * 60,
+        distance_km=data.distance_km,
+        notes=(data.notes or "").strip() or None,
+    ))
+    db.commit()
+    db.refresh(log)
+    return serialize_log(log)
+
+
+@router.delete("/{log_date}/activities/{activity_id}", response_model=WorkoutLogSchema | None)
+def remove_activity(log_date: date, activity_id: str, db: Session = Depends(get_db)):
+    """Remove an activity. If the day is left with nothing, its log goes too (null is returned)."""
+    log = db.query(WorkoutLog).filter(WorkoutLog.date == log_date).first()
+    activity = next((a for a in (log.activities if log else []) if a.id == activity_id), None)
+    if not log or not activity:
+        raise HTTPException(status_code=404, detail="Activity not found")
+
+    log.activities.remove(activity)
+    if not log.is_rest_day and not log.workout_log_sets and not log.activities:
+        db.delete(log)
+        db.commit()
+        return None
+    db.commit()
+    db.refresh(log)
+    return serialize_log(log)

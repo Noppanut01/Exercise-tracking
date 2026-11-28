@@ -17,6 +17,7 @@ Newest entries go at the top of the log. Keep "Next up" current.
 | Workout session `/sets/[id]/start` | ✅ CircularTimer / SessionButton / ProgressBar; time auto-advances, reps wait for Done and Start next set, rests auto; finish → Log to today |
 | History page `/history` (calendar + log a day) | ✅ Month calendar with streak chain, legend, month totals; day sheet to switch Workout/Rest, add/remove sets, rest note, clear a day |
 | Exercise pictures | ✅ Upload your own (photo/GIF) or pick from free-exercise-db; thumbnails in lists, picture shown right away in the session (small 160px timer beside it), Next-card thumbnail |
+| Hand-logged activities | ✅ "Log activity" on the Today card (run, badminton…): pick or create an exercise, time, optional km, note. Counts as a workout day |
 | Deployment | 🟡 Ready for Railway (Dockerfiles, `railway.json`, proxy, password, backup, `DEPLOY.md`). Not deployed yet: needs the owner's Railway account |
 | Automated tests | ⏳ None |
 
@@ -25,7 +26,7 @@ Newest entries go at the top of the log. Keep "Next up" current.
 2. After the first deploy: check the password prompt on the phone, log a day, download `/api/backup`.
 
 ## Known issues / tech debt
-- `GET /logs/stats/summary`: `total_exercises` actually counts completed-set log entries (misnamed). `workouts_this_week`/`workouts_this_month` count any non-rest log, even one with no sets, so they're inconsistent with `total_workouts`.
+- `GET /logs/stats/summary`: `total_exercises` actually counts completed-set log entries (misnamed).
 - Saving a log is all-or-nothing: `PUT /logs/{date}` replaces the whole `completed_sets` list. The workout session must send the existing sets plus the new one.
 - Session state lives only in the page: a reload or leaving mid-set starts over. Nothing is saved until **Log to today**.
 - Session beep needs a first tap to unlock audio (browser autoplay rules); a time-based exercise that starts the set beeps silently on iOS until then. Vibration + screen change always happen.
@@ -42,6 +43,13 @@ Newest entries go at the top of the log. Keep "Next up" current.
 - The day note on History is the rest-day note only (`rest_day_note`). Workout days have per-set notes (set from the session), shown read-only in the day sheet.
 
 ## Log
+
+### 2026-11-29 (local), hand-logged activities
+- Owner: things done away from the screen (running, badminton) should be loggable. Decisions: they **count as a workout day** for the streak (rule updated in `CLAUDE.md`), record time + optional distance (km) + note, pick from the exercise library (or create one in the sheet), button on the Today card only.
+- Backend: `activities` table (`Activity`, created by `create_all`): log_id, exercise_id (SET NULL), exercise_name + category copied, duration_seconds, distance_km, notes. `POST /logs/{date}/activities` (creates the day's log; a rest day becomes a workout day), `DELETE /logs/{date}/activities/{id}` (returns null and removes the log when the day is left empty). `is_workout_day` counts activities; `serialize_log` shared by list/get. `PUT` with `is_rest_day: true` clears activities. Stats: `workouts_this_week/month` now count workout days (fixes the old known issue that counted empty non-rest logs).
+- Frontend: `components/ActivitySheet.tsx` (exercise chips as a radiogroup, cardio/sports first, "+ New" with name + category; Time stepper in min, step 5; Distance as a decimal input; Note). TodayCard: "Log activity" button in all three states, activities listed with a remove button (ConfirmDialog on Home), title like "1 set · 1 activity done", "Log a set" when none yet. History DaySheet lists the day's activities (read-only) and the rest-day confirm counts them. `lib/days.ts`: `dayState` counts activities, `activitySummary()` ("35 min · 5.2 km").
+- Checked on 375×812, dark + light: log new "Running" 35 min 5.2 km + Thai note → card done, streak 1→2, History shows it; remove with confirm → back to pending, streak 1, empty log removed. API: bad exercise 404, 0 min 422, rest day → activity → workout day, workout day → rest clears activities.
+- Local data: a "Running" (cardio) exercise was created during the test and kept.
 
 ### 2026-11-29 (local), session side by side on large screens
 - Owner asked for picture left / timer right on big screens. Two-column `Stage` now applies when landscape and either short (≤600px tall, phone on its side) or wide (≥768px, tablet/laptop/desktop): `TWO_COL_QUERY`. On large screens it's used only when the exercise has a picture (`sideBySide`); rests and picture-less exercises stay one column there. Large two-column keeps the full 280px ring and 96px reps; short screens keep the 160px ring. The picture has no muted frame in two columns (it would be mostly empty bars).
