@@ -1,0 +1,12 @@
+<!-- @dsCard group="Forms" height=200 -->
+<!doctype html>
+<html lang="th">
+<head><meta charset="utf-8"><title>SegmentedControl — preview</title></head>
+<body>
+<div class="wl-stage">
+<div class="wl-seg" role="radiogroup" aria-label="Exercise type" id="seg"><button role="radio" aria-checked="true"><svg class="wl-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Reps</button><button role="radio" aria-checked="false"><svg class="wl-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M9.5 2.5h5M18.2 6.8l1.6-1.6"/></svg>Time</button></div>
+<div class="wl-seg" role="radiogroup" aria-label="Range"><button role="radio" aria-checked="false">Week</button><button role="radio" aria-checked="true">Month</button><button role="radio" aria-checked="false">All</button></div>
+</div>
+<script>document.querySelectorAll('.wl-seg').forEach(function(g){g.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;g.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-checked',x===b?'true':'false')})})});</script>
+</body>
+</html>

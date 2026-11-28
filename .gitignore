@@ -7,15 +7,18 @@ __pycache__/
 *.py[cod]
 *$py.class
 venv/
+.venv/
 env/
 
 # Node
 node_modules/
 .next/
 
-# Data (optional - uncomment if you don't want to track logs)
-# data/logs/*.json
-# data/analysis/*.json
+# SQLite database (personal workout data)
+data/*.db
+
+# Build artifacts
+*.tsbuildinfo
 
 # IDE
 .vscode/
@@ -29,3 +32,6 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Next.js generated
+next-env.d.ts
