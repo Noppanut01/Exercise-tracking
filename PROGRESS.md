@@ -15,13 +15,12 @@ Newest entries go at the top of the log. Keep "Next up" current.
 | Exercises page `/exercises` | ✅ Rebuilt on the design system (filter chips, add/edit sheet, overflow → confirm delete, empty state, "Used in N sets") |
 | Sets page `/sets` (list + builder) | ✅ List of SetCards, `/sets/new` and `/sets/[id]` editor (reorder by drag or keyboard, Reps/Time, steppers, notes, remove with Undo, delete set) |
 | Workout session `/sets/[id]/start` | ✅ CircularTimer / SessionButton / ProgressBar; time auto-advances, reps wait for Done and Start next set, rests auto; finish → Log to today |
-| History page `/history` (calendar + log a day) | ⏳ Not started (404s) |
+| History page `/history` (calendar + log a day) | ✅ Month calendar with streak chain, legend, month totals; day sheet to switch Workout/Rest, add/remove sets, rest note, clear a day |
 | Deployment | ⏳ None. The old Railway configs were deleted in the rebuild |
 | Automated tests | ⏳ None |
 
 ## Next up (in order)
-1. **History page**: month calendar (workout, rest, missed, today), tap a day to log or edit, and a rest-day toggle. The nav already links to `/history` (404 now).
-2. Deployment (Railway or similar; needs a persistent volume for `data/workout.db`).
+1. Deployment (Railway or similar; needs a persistent volume for `data/workout.db`).
 
 ## Known issues / tech debt
 - `GET /logs/stats/summary`: `total_exercises` actually counts completed-set log entries (misnamed). `workouts_this_week`/`workouts_this_month` count any non-rest log, even one with no sets, so they're inconsistent with `total_workouts`.
@@ -35,8 +34,17 @@ Newest entries go at the top of the log. Keep "Next up" current.
 - Deleting a set also deletes its `WorkoutLogSet` rows (cascade), so past days can lose their sets and the streak can change. The confirm dialog says so.
 - `rest_seconds` column default (60) still fills in when a Time exercise sends null. Harmless: nothing reads it for Time.
 - No root `README.md` or `frontend/README.md`.
+- History loads every log (`GET /logs?limit=5000`) to compute "streak day N" per day. Fine for one user; page it by month if it ever gets slow.
+- The day note on History is the rest-day note only (`rest_day_note`). Workout days have per-set notes (set from the session), shown read-only in the day sheet.
 
 ## Log
+
+### 2026-11-28 (local), history
+- `/history` (`app/history/page.tsx`): Monday-first month grid of CalendarDays, prev/next month (next is disabled on the current month), streak chain between kept days (breaks at missed days and week edges, runs into an open today), legend, "This month" and "Rest days" tiles, StreakBadge in the app bar. Accessible names read like "Wednesday 25 November, rest day, streak day 4".
+- `components/DaySheet.tsx`: Workout / Rest day SegmentedControl, completed sets with remove, "Add a set" picker, rest banner + note, Save (POST or PUT), and "Clear this day" (ConfirmDialog → `DELETE /logs/{date}`). Turning a day with sets into a rest day asks first. Future days can't be opened.
+- `lib/days.ts`: `dayState`, `keepsStreak`, `streakAt` (same rule as `calculate_streaks()`), `monthDays`, `addDays`. The dashboard strip now uses it too.
+- ErrorBanner got a `rest` tone (rest-soft, moon icon) for the rest-day notice. Tailwind: `legend-dot` 14px.
+- Checked in the browser with seeded logs (then removed): phone + desktop, light + dark, rest→workout, missed→rest (streak 2→6), workout→rest confirm, clear day (chain breaks, streak 2), previous month, every control ≥44px.
 
 ### 2026-11-28 (local), workout session
 - `/sets/[id]/start` (`app/sets/[id]/start/page.tsx`) with `lib/session.ts`: a set becomes work steps (one per reps set, one per time exercise) and rest steps (`rest_seconds` between sets, `rest_after_seconds` before the next exercise, none after the last, 0s dropped).

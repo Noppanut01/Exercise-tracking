@@ -76,7 +76,8 @@ const config: Config = {
         'day-disc': '36px',      // .wl-day button
         'dot': '10px',           // .wl-filter .wl-dot
         'progress-seg': '6px',   // ProgressBar.md: segmented, 6px per set
-        'finish-mark': '96px'    // .wl-finish-mark
+        'finish-mark': '96px',   // .wl-finish-mark
+        'legend-dot': '14px'     // .wl-cal-legend i
       },
       maxWidth: {
         'content': '720px',      // README: list content max width from 768px

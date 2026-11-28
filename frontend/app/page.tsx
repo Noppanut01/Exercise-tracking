@@ -6,7 +6,8 @@ import { lastNDates, localISODate, longDate, shortWeekday } from "@/lib/dates";
 import type { WorkoutLog, WorkoutStats } from "@/types";
 import { AppBar } from "@/components/ui/AppBar";
 import { Button } from "@/components/ui/Button";
-import { CalendarDay, type DayState } from "@/components/ui/CalendarDay";
+import { CalendarDay } from "@/components/ui/CalendarDay";
+import { DAY_WORDS, dayState } from "@/lib/days";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { List } from "@/components/ui/List";
 import { ListRow } from "@/components/ui/ListRow";
@@ -18,20 +19,6 @@ import { TodayCard, type TodayState } from "@/components/ui/TodayCard";
 import { Toast } from "@/components/ui/Toast";
 
 const STRIP_DAYS = 5;
-
-const DAY_WORDS: Record<DayState, string> = {
-  workout: "workout",
-  rest: "rest day",
-  missed: "nothing logged",
-  open: "not logged yet",
-  future: "",
-};
-
-function dayState(log: WorkoutLog | undefined, isToday: boolean): DayState {
-  if (log?.is_rest_day) return "rest";
-  if (log && log.completed_sets.length > 0) return "workout";
-  return isToday ? "open" : "missed";
-}
 
 export default function HomePage() {
   const [stats, setStats] = useState<WorkoutStats | null>(null);
@@ -162,7 +149,7 @@ export default function HomePage() {
                 <ol className="grid grid-cols-5 gap-2">
                   {strip.map((d) => {
                     const isToday = d === today;
-                    const state = dayState(logs.find((l) => l.date === d), isToday);
+                    const state = dayState(logs.find((l) => l.date === d), d, today);
                     return (
                       <li key={d} className="flex flex-col items-center">
                         <span aria-hidden className="text-caption text-ink-muted">
