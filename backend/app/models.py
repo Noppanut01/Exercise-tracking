@@ -42,6 +42,11 @@ class Exercise(Base):
     # Relationships
     set_exercises = relationship("SetExercise", back_populates="exercise", cascade="all, delete-orphan")
 
+    @property
+    def set_count(self) -> int:
+        """Number of distinct sets that use this exercise."""
+        return len({se.set_id for se in self.set_exercises})
+
 
 class Set(Base):
     """Set/Routine model - collection of exercises."""

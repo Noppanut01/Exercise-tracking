@@ -13,6 +13,8 @@ export interface Exercise {
   category: ExerciseCategory;
   description?: string;
   created_at: string;
+  /** Number of sets that use this exercise. */
+  set_count: number;
 }
 
 export interface ExerciseCreate {

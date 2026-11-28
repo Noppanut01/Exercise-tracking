@@ -31,6 +31,7 @@ class Exercise(ExerciseBase):
     """Exercise response schema."""
     id: str
     created_at: datetime
+    set_count: int = 0
 
     class Config:
         from_attributes = True

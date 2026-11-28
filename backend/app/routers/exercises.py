@@ -1,7 +1,7 @@
 """Exercise API endpoints."""
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 from typing import List
 
 from app.database import get_db
@@ -17,7 +17,7 @@ def list_exercises(
     db: Session = Depends(get_db)
 ):
     """List all exercises, optionally filtered by category."""
-    query = db.query(Exercise)
+    query = db.query(Exercise).options(selectinload(Exercise.set_exercises))
 
     if category:
         query = query.filter(Exercise.category == category)

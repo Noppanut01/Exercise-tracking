@@ -13,7 +13,7 @@ A single-user web app to:
 4. Track **streaks** and stats.
 5. Run a set in a **workout session** with a built-in timer (not built yet, see below).
 
-The full product spec is in `CONTEXT.md`. The design brief for a design system is in `DESIGN_SYSTEM_PROMPT.md`.
+The full product spec is in `CONTEXT.md`. The design system lives in `design-system/` (see **UI rules** below); `DESIGN_SYSTEM_PROMPT.md` is the brief it was generated from.
 
 ## Product rules (decided by the owner — don't change without asking)
 - **Streak = lenient mode**: a workout day adds +1, a logged rest day keeps the streak but doesn't add to it, and a day with no log (or a non-rest log with no sets) breaks it. An unlogged *today* doesn't break the streak. Implemented in `calculate_streaks()` in `backend/app/routers/logs.py`.
@@ -34,7 +34,67 @@ The full product spec is in `CONTEXT.md`. The design brief for a design system i
 - `frontend/`: Next.js 15 (App Router) + React 19 + TypeScript + Tailwind 3
   - `lib/api.ts`: typed API client (`NEXT_PUBLIC_API_URL`, default `http://localhost:8000`)
   - `types/index.ts` mirrors the backend schemas. Keep both in sync when changing the API.
-  - `components/Timer.tsx`: circular countdown with a beep (not used by any page yet)
+  - `components/ui/`: design-system primitives (one per file). `components/ui/icons.ts` is generated from `design-system/icons/` by `node scripts/gen-icons.mjs` (run from `frontend/`).
+  - `public/fonts/`: copies of `design-system/fonts/` (tokens.css loads them from `/fonts/`).
+  - `components/Timer.tsx`: old circular countdown, pre-design-system. Replace with `ui/CircularTimer` when building the session.
+
+## UI rules (design system)
+
+This project has a design system in `design-system/`. Every UI change in `frontend/` MUST follow it.
+If anything here conflicts with your defaults or with an older pattern in the codebase, this section wins.
+
+### Before writing any UI code
+1. Read `design-system/README.md` (brand book: voice, colour meaning, type, spacing, touch targets, motion, accessibility).
+2. Read `design-system/components/<Name>.md` for every component you will build or change.
+3. Open `design-system/previews/<Name>.html` (styled by `design-system/reference.css`) as the visual reference.
+   Match its layout, sizes and states, but implement with Tailwind utilities. Do NOT copy `wl-*` classes.
+4. For a full screen, follow `design-system/previews/Screen*.html` and its `.md`.
+5. If the system doesn't cover a decision (a new colour, size or pattern), STOP and ask the owner. Never invent values.
+
+### Stack
+- Next.js App Router + TypeScript + Tailwind CSS 3.4.
+- Tokens are CSS variables from `design-system/tokens.css`, imported in `app/globals.css`.
+- `tailwind.config.ts` maps every utility to those variables.
+- Theme: `data-theme="light" | "dark"` on `<html>`. Never use `dark:` variants.
+
+### Tokens: use these, nothing else
+| Need | Use | Never |
+|---|---|---|
+| Colour | `bg-surface`, `bg-surface-raised`, `text-ink`, `text-ink-muted`, `bg-primary text-on-primary`, `bg-rest-soft text-on-rest-soft`, `text-streak`, `text-danger`, `bg-cat-cardio-soft text-cat-cardio`… | hex values, `gray-500`, `blue-600`, `white`, `black` |
+| Spacing | `p-4`, `gap-3`, `px-5` (mapped to `space-*`) | arbitrary values like `p-[18px]` |
+| Radius | `rounded-sm/md/lg/xl/full` | `rounded-[10px]` |
+| Shadow | `shadow-1/2/3` | Tailwind default shadows |
+| Type | `text-body`, `text-small`, `text-label`, `text-caption`, `text-heading`, `text-title`, `text-button`, `text-button-xl`, `text-num-timer`, `text-num-hero`, `text-num-stat` | `text-sm`, `text-xl`, custom font sizes |
+| Size | `h-tap-min` (44), `h-tap-comfy` (48), `h-tap-session` (64), `min-h-tap-session-xl` (88) | buttons or controls under 44px |
+| Motion | `duration-fast/base/slow`, `ease-standard/enter/exit/spring` | ad-hoc durations |
+
+### Hard rules
+- **Touch targets:** ≥44px everywhere, ≥64px for every control in the workout session, and exactly one SessionButton (88px) per session state.
+- **One primary button per view.** Destructive actions go only inside a ConfirmDialog.
+- **Colour has fixed meanings:** `primary` = done/brand, `rest` = planned rest day, `streak` = flame, `warning` = today pending, `danger` = errors/destructive only (never a missed day), `timer-urgent` = last 10s of a countdown only, `cat-*` = exercise category only.
+- **Never rely on colour alone:** pair it with an icon, a word, or a fill or border style.
+- **Icons:** inline SVGs from `design-system/icons/` with `currentColor`, via one `<Icon name="…" />` component. No emoji, no icon libraries.
+- **Numbers that change** (timer, reps, stats) use `tabular-nums`.
+- **Thai + English:** keep token line heights, no `uppercase` or `tracking-*` on text that may be Thai, never truncate button labels.
+- **Copy:** calm, short, never shaming. Rest days and an unlogged today are not failures. No exclamation marks.
+- **Accessibility:** focus ring = `outline-focus outline-focus-ring outline-offset-2` (never remove it). Icon-only buttons need `aria-label`. Timer uses `role="timer"`, progress uses `role="progressbar"`, steppers use `role="spinbutton"`, the segmented control is a `radiogroup`.
+- **Reduced motion:** wrap pulse, bump and slide animations in `motion-safe:`.
+
+### Code structure
+- Primitives go in `frontend/components/ui/<Name>.tsx`, one component per file, named exactly as in `design-system/components/` (Button, SessionButton, IconButton, Input, NumberStepper, SegmentedControl, CategoryChip, StreakBadge, StatTile, TodayCard, CircularTimer, CalendarDay, BottomSheet, ConfirmDialog, Toast…).
+- Props follow the "Consumer provides" section of each component's `.md`. Include variants and the states disabled, loading and error.
+- Screens compose these primitives; no one-off styled markup inside pages.
+- Reuse an existing `components/ui/*` before creating a new one.
+
+### Done checklist (verify before saying a task is finished)
+- [ ] No hex colours, Tailwind default palette or arbitrary values in the diff (`grep -nE "#[0-9a-fA-F]{3,6}|gray-|blue-|\[[0-9]+px\]"`).
+- [ ] Renders correctly with `data-theme="light"` and `data-theme="dark"`.
+- [ ] Every interactive element is ≥44px (≥64px in the session) and keyboard focusable with a visible ring.
+- [ ] Looks right with Thai text as well as English.
+- [ ] Compared against the matching `design-system/previews/*.html`, ideally with a Playwright screenshot of both.
+
+### Off-limits
+Do not read or edit `.env*`, `appsettings*.json`, `web.config` or any config containing secrets. Ask the owner if you need a value from them.
 
 ## Run locally
 ```bash

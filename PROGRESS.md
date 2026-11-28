@@ -10,9 +10,10 @@ Newest entries go at the top of the log. Keep "Next up" current.
 | Backend API (exercises, sets, logs, stats) | ✅ Done, manually tested |
 | Streak logic (lenient mode) | ✅ Done, tested 5 scenarios plus an end-to-end API check |
 | Frontend scaffold (Next 15, Tailwind, API client, types) | ✅ Done, `tsc` and `npm run build` pass |
-| Dashboard page `/` | ✅ Built, loads against a live backend (empty DB) |
-| Timer component | ✅ Built, not used by any page yet |
-| Exercises page `/exercises` | ✅ Done, tested in browser (add, edit, delete, duplicate-name error, filter, mobile) |
+| Design system (`design-system/`) wired into frontend | ✅ Tokens, Tailwind theme, fonts, `<Icon>`, primitives in `components/ui/`, AppShell (tab bar / top nav) |
+| Dashboard page `/` | ✅ Rebuilt on the design system (Today card 3 states, Rest button works, stat tiles, last 5 days) |
+| Timer component | ⚠️ Old `components/Timer.tsx` predates the design system; build `ui/CircularTimer` for the session |
+| Exercises page `/exercises` | ✅ Rebuilt on the design system (filter chips, add/edit sheet, overflow → confirm delete, empty state, "Used in N sets") |
 | Sets page `/sets` (list + builder) | ⏳ Not started (404s) |
 | Workout session `/sets/[id]/start` | ⏳ Not started |
 | History page `/history` (calendar + log a day) | ⏳ Not started (404s) |
@@ -28,12 +29,24 @@ Newest entries go at the top of the log. Keep "Next up" current.
 ## Known issues / tech debt
 - `GET /logs/stats/summary`: `total_exercises` actually counts completed-set log entries (misnamed). `workouts_this_week`/`workouts_this_month` count any non-rest log, even one with no sets, so they're inconsistent with `total_workouts`.
 - Saving a log is all-or-nothing: `PUT /logs/{date}` replaces the whole `completed_sets` list. The workout session must send the existing sets plus the new one.
-- Dashboard "today" uses `new Date().toISOString()` (UTC), so around midnight in Thailand (UTC+7) it can show the wrong day. Use a local date instead.
-- `Timer.tsx` creates a new `AudioContext` on every beep.
+- `Timer.tsx` creates a new `AudioContext` on every beep (and is off-system; replace it).
+- `POST/PUT /sets` returns 404 "exercises not found" if the same exercise appears twice in a set (it compares `len(ids)` with distinct rows). Fix before the set builder allows repeats.
+- Theme follows the system only; there's no in-app light/dark override yet (README asks for one).
+- BottomSheet has no swipe-down-to-close yet (scrim tap, Escape and Close work).
 - Exercise routes are defined at `/exercises/`, the client calls `/exercises`, so every call goes through a 307 redirect. Works (incl. POST/PUT), but could be tidied.
 - No root `README.md` or `frontend/README.md`.
 
 ## Log
+
+### 2026-11-28 (local), design system
+- Added the design kit at `design-system/` and its UI rules to `CLAUDE.md` (**UI rules** section). Read it before any UI work.
+- Wired it in: `globals.css` imports `design-system/tokens.css`; `tailwind.config.ts` is the kit's config plus a few component sizes copied from `reference.css` (appbar 56, tab pill 56×28, empty-art 72, day disc 36, dot 10, max-w content 720 / dialog 340, `scale-press`, keyframes). Fonts copied to `public/fonts/`.
+- `<Icon>` uses `components/ui/icons.ts`, generated from `design-system/icons/` by `node scripts/gen-icons.mjs`.
+- Primitives in `components/ui/`: AppShell, AppBar, Button, IconButton, Input, Textarea, CategoryChip (badge/icon/filter), List, ListRow, BottomSheet, ConfirmDialog, EmptyState, ErrorBanner, Skeleton, Toast, StreakBadge, StatTile, TodayCard, CalendarDay, SectionTitle (+ `useModal` for focus trap/Escape).
+- Rebuilt `/` and `/exercises` on them; removed the search box (not in the design). Dashboard "today" now uses the local date (`lib/dates.ts`).
+- API: exercises now return `set_count` (shown as "Used in N sets").
+- Checked in the browser: light + dark, phone + desktop, Thai text, focus ring, every control ≥44px, add/duplicate/delete/rest-day flows.
+- Gotcha: after changing `tailwind.config.ts`, restart `npm run dev` or you get "`bg-surface` class does not exist".
 
 ### 2026-11-28 (local)
 - Built `/exercises` (`frontend/app/exercises/page.tsx`): grouped by category, category filter chips with counts, search, inline add/edit form, delete with a confirm that warns it's removed from sets too (backend cascades).

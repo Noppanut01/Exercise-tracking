@@ -1,254 +1,203 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
 import api from "@/lib/api";
-import type { WorkoutStats, WorkoutLog } from "@/types";
+import { lastNDates, localISODate, longDate, shortWeekday } from "@/lib/dates";
+import type { WorkoutLog, WorkoutStats } from "@/types";
+import { AppBar } from "@/components/ui/AppBar";
+import { Button } from "@/components/ui/Button";
+import { CalendarDay, type DayState } from "@/components/ui/CalendarDay";
+import { ErrorBanner } from "@/components/ui/ErrorBanner";
+import { List } from "@/components/ui/List";
+import { ListRow } from "@/components/ui/ListRow";
+import { SectionTitle } from "@/components/ui/SectionTitle";
+import { Skeleton, useShowSkeleton } from "@/components/ui/Skeleton";
+import { StatTile } from "@/components/ui/StatTile";
+import { StreakBadge, type StreakState } from "@/components/ui/StreakBadge";
+import { TodayCard, type TodayState } from "@/components/ui/TodayCard";
+import { Toast } from "@/components/ui/Toast";
+
+const STRIP_DAYS = 5;
+
+const DAY_WORDS: Record<DayState, string> = {
+  workout: "workout",
+  rest: "rest day",
+  missed: "nothing logged",
+  open: "not logged yet",
+  future: "",
+};
+
+function dayState(log: WorkoutLog | undefined, isToday: boolean): DayState {
+  if (log?.is_rest_day) return "rest";
+  if (log && log.completed_sets.length > 0) return "workout";
+  return isToday ? "open" : "missed";
+}
 
 export default function HomePage() {
   const [stats, setStats] = useState<WorkoutStats | null>(null);
-  const [recentLogs, setRecentLogs] = useState<WorkoutLog[]>([]);
+  const [logs, setLogs] = useState<WorkoutLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const showSkeleton = useShowSkeleton(loading);
+  const [restBusy, setRestBusy] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const dismissToast = useCallback(() => setToast(null), []);
 
-  const today = new Date().toISOString().split("T")[0];
+  const today = localISODate();
+  const strip = lastNDates(STRIP_DAYS);
 
-  useEffect(() => {
-    loadData();
-  }, []);
-
-  const loadData = async () => {
+  const load = useCallback(async () => {
     try {
       setLoading(true);
-      const [statsData, logsData] = await Promise.all([
+      const days = lastNDates(STRIP_DAYS);
+      const [s, l] = await Promise.all([
         api.getStats(),
-        api.listLogs({ limit: 7 }),
+        api.listLogs({ start_date: days[0], end_date: days[days.length - 1] }),
       ]);
-      setStats(statsData);
-      setRecentLogs(logsData);
+      setStats(s);
+      setLogs(l);
       setError(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load data");
+    } catch {
+      setError("Couldn't load your dashboard. Nothing was lost; try again.");
     } finally {
       setLoading(false);
     }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const todayLog = logs.find((l) => l.date === today);
+  const todayState: TodayState = todayLog?.is_rest_day
+    ? "rest"
+    : todayLog && todayLog.completed_sets.length > 0
+      ? "done"
+      : "pending";
+  const streak = stats?.current_streak ?? 0;
+  const streakState: StreakState = todayState !== "pending" ? "lit" : streak > 0 ? "pending" : "zero";
+  const streakLabel =
+    streakState === "lit"
+      ? `Current streak ${streak} days, today logged`
+      : streakState === "pending"
+        ? `Current streak ${streak} days, log today to keep it`
+        : "No current streak. Start a streak today";
+
+  const markRestDay = async () => {
+    try {
+      setRestBusy(true);
+      if (todayLog) await api.updateLog(today, { is_rest_day: true });
+      else await api.createLog({ date: today, is_rest_day: true, completed_sets: [] });
+      setToast("Rest day saved");
+      await load();
+    } catch {
+      setError("Couldn't save the rest day. Try again.");
+    } finally {
+      setRestBusy(false);
+    }
   };
 
-  const todayLog = recentLogs.find((log) => log.date === today);
-
-  if (loading) {
-    return (
-      <div className="flex justify-center items-center h-64">
-        <div className="text-gray-500">Loading...</div>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-        <p className="text-red-800">Error: {error}</p>
-        <button
-          onClick={loadData}
-          className="mt-2 text-red-600 hover:text-red-800 underline"
-        >
-          Retry
-        </button>
-      </div>
-    );
-  }
-
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="bg-white rounded-lg shadow p-6">
-        <h1 className="text-3xl font-bold text-gray-900">
-          Workout Logger Dashboard
-        </h1>
-        <p className="text-gray-600 mt-1">
-          Track your workouts, build custom sets, and monitor your progress
-        </p>
-      </div>
+    <>
+      <AppBar title="Today">
+        {stats && <StreakBadge count={streak} state={streakState} aria-label={streakLabel} />}
+      </AppBar>
 
-      {/* Today's Workout */}
-      <div className="bg-white rounded-lg shadow p-6">
-        <h2 className="text-xl font-semibold text-gray-900 mb-4">
-          📅 Today ({today})
-        </h2>
-        {todayLog ? (
-          <div>
-            {todayLog.is_rest_day ? (
-              <div className="bg-blue-50 border border-blue-200 rounded p-4">
-                <p className="text-blue-800 font-semibold">🛌 Rest Day</p>
-                {todayLog.rest_day_note && (
-                  <p className="text-blue-600 text-sm mt-1">
-                    {todayLog.rest_day_note}
-                  </p>
-                )}
-              </div>
-            ) : todayLog.completed_sets.length > 0 ? (
-              <div className="bg-green-50 border border-green-200 rounded p-4">
-                <p className="text-green-800 font-semibold">
-                  ✅ Workout Completed
-                </p>
-                <div className="mt-2 space-y-1">
-                  {todayLog.completed_sets.map((cs) => (
-                    <div key={cs.id} className="text-green-700 text-sm">
-                      • {cs.set_name}
-                    </div>
-                  ))}
+      <div className="flex flex-col gap-4 px-4 pb-4">
+        {error && <ErrorBanner title="Something went wrong" body={error} onRetry={load} />}
+
+        {loading && !stats && (
+          <div aria-busy="true" aria-label="Loading dashboard" className="flex flex-col gap-4">
+            {showSkeleton && (
+              <>
+                <Skeleton className="h-tap-session-xl " radius="lg" />
+                <div className="grid grid-cols-2 gap-3">
+                  <Skeleton className="col-span-2 h-tap-session-xl " radius="lg" />
+                  <Skeleton className="h-tap-session-xl " radius="lg" />
+                  <Skeleton className="h-tap-session-xl " radius="lg" />
                 </div>
-              </div>
-            ) : (
-              <div className="bg-gray-50 border border-gray-200 rounded p-4">
-                <p className="text-gray-600">No workout logged yet</p>
-              </div>
+              </>
             )}
-            <Link
-              href="/history"
-              className="inline-block mt-3 text-blue-600 hover:text-blue-800 text-sm"
-            >
-              View/Edit Log →
-            </Link>
           </div>
-        ) : (
-          <div>
-            <p className="text-gray-600 mb-3">No workout logged yet today</p>
-            <Link
-              href="/history"
-              className="inline-block px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
-            >
-              Log Today's Workout
-            </Link>
-          </div>
+        )}
+
+        {stats && (
+          <>
+            <TodayCard
+              state={todayState}
+              completedSets={todayLog?.completed_sets.map((s) => ({ name: s.set_name, note: s.notes })) ?? []}
+              restNote={todayLog?.rest_day_note}
+              streak={streak}
+              logHref="/sets"
+              onRestDay={markRestDay}
+              restLoading={restBusy}
+            />
+
+            <div className="grid grid-cols-2 gap-3">
+              <StatTile
+                hero
+                label="Current streak"
+                value={streak}
+                unit={streak === 1 ? "day" : "days"}
+                sub={`Longest ${stats.longest_streak} · rest days keep it going`}
+              />
+              <StatTile label="Longest" value={stats.longest_streak} unit="days" />
+              <StatTile label="This week" value={stats.workouts_this_week} />
+              <StatTile label="This month" value={stats.workouts_this_month} />
+              <StatTile label="Total" value={stats.total_workouts} />
+            </div>
+
+            {todayState === "done" && stats.most_used_sets.length > 0 ? (
+              <section className="flex flex-col gap-2">
+                <SectionTitle title="Most used sets" link={{ href: "/sets", label: "All sets" }} />
+                <List label="Most used sets">
+                  {stats.most_used_sets.map((s) => (
+                    <ListRow key={s.set_name} title={s.set_name} subtitle={`Done ${s.count}×`} />
+                  ))}
+                </List>
+              </section>
+            ) : (
+              <section className="flex flex-col gap-2">
+                <SectionTitle title={`Last ${STRIP_DAYS} days`} link={{ href: "/history", label: "History" }} />
+                <ol className="grid grid-cols-5 gap-2">
+                  {strip.map((d) => {
+                    const isToday = d === today;
+                    const state = dayState(logs.find((l) => l.date === d), isToday);
+                    return (
+                      <li key={d} className="flex flex-col items-center">
+                        <span aria-hidden className="text-caption text-ink-muted">
+                          {shortWeekday(d)}
+                        </span>
+                        <CalendarDay
+                          compact
+                          date={d}
+                          state={state}
+                          today={isToday}
+                          aria-label={`${longDate(d)}${isToday ? ", today" : ""}, ${DAY_WORDS[state]}`}
+                        />
+                      </li>
+                    );
+                  })}
+                </ol>
+              </section>
+            )}
+
+            <nav aria-label="Quick links" className="flex flex-wrap gap-2">
+              <Button href="/exercises" variant="secondary" size="sm" icon="other">
+                Exercises
+              </Button>
+              <Button href="/sets" variant="secondary" size="sm" icon="sets">
+                Sets
+              </Button>
+              <Button href="/history" variant="secondary" size="sm" icon="calendar">
+                History
+              </Button>
+            </nav>
+          </>
         )}
       </div>
 
-      {/* Stats Grid */}
-      {stats && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="bg-white rounded-lg shadow p-6">
-            <div className="text-3xl font-bold text-blue-600">
-              🔥 {stats.current_streak}
-            </div>
-            <div className="text-gray-600 text-sm mt-1">Current Streak</div>
-            <div className="text-gray-400 text-xs mt-1">
-              Longest: {stats.longest_streak} days
-            </div>
-          </div>
-
-          <div className="bg-white rounded-lg shadow p-6">
-            <div className="text-3xl font-bold text-green-600">
-              💪 {stats.total_workouts}
-            </div>
-            <div className="text-gray-600 text-sm mt-1">Total Workouts</div>
-          </div>
-
-          <div className="bg-white rounded-lg shadow p-6">
-            <div className="text-3xl font-bold text-purple-600">
-              {stats.workouts_this_month}
-            </div>
-            <div className="text-gray-600 text-sm mt-1">This Month</div>
-          </div>
-
-          <div className="bg-white rounded-lg shadow p-6">
-            <div className="text-3xl font-bold text-orange-600">
-              {stats.workouts_this_week}
-            </div>
-            <div className="text-gray-600 text-sm mt-1">This Week</div>
-          </div>
-        </div>
-      )}
-
-      {/* Most Used Sets */}
-      {stats && stats.most_used_sets.length > 0 && (
-        <div className="bg-white rounded-lg shadow p-6">
-          <h2 className="text-xl font-semibold text-gray-900 mb-4">
-            🏆 Most Used Sets
-          </h2>
-          <div className="space-y-2">
-            {stats.most_used_sets.map((item, idx) => (
-              <div
-                key={idx}
-                className="flex justify-between items-center p-3 bg-gray-50 rounded"
-              >
-                <span className="font-medium text-gray-800">
-                  {item.set_name}
-                </span>
-                <span className="text-gray-600 text-sm">
-                  {item.count} times
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Recent Activity */}
-      {recentLogs.length > 0 && (
-        <div className="bg-white rounded-lg shadow p-6">
-          <h2 className="text-xl font-semibold text-gray-900 mb-4">
-            📊 Recent Activity
-          </h2>
-          <div className="space-y-2">
-            {recentLogs.slice(0, 5).map((log) => (
-              <div
-                key={log.id}
-                className="flex justify-between items-center p-3 border-b last:border-0"
-              >
-                <div>
-                  <span className="font-medium text-gray-800">{log.date}</span>
-                  {log.is_rest_day ? (
-                    <span className="ml-2 text-sm text-blue-600">
-                      🛌 Rest Day
-                    </span>
-                  ) : (
-                    <span className="ml-2 text-sm text-gray-600">
-                      {log.completed_sets.length} set(s)
-                    </span>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Quick Links */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Link
-          href="/exercises"
-          className="bg-white rounded-lg shadow p-6 hover:bg-gray-50 transition-colors"
-        >
-          <div className="text-4xl mb-2">💪</div>
-          <div className="font-semibold text-gray-900">Manage Exercises</div>
-          <div className="text-sm text-gray-600 mt-1">
-            Add or edit exercises
-          </div>
-        </Link>
-
-        <Link
-          href="/sets"
-          className="bg-white rounded-lg shadow p-6 hover:bg-gray-50 transition-colors"
-        >
-          <div className="text-4xl mb-2">📋</div>
-          <div className="font-semibold text-gray-900">Build Sets</div>
-          <div className="text-sm text-gray-600 mt-1">
-            Create workout routines
-          </div>
-        </Link>
-
-        <Link
-          href="/history"
-          className="bg-white rounded-lg shadow p-6 hover:bg-gray-50 transition-colors"
-        >
-          <div className="text-4xl mb-2">📅</div>
-          <div className="font-semibold text-gray-900">View History</div>
-          <div className="text-sm text-gray-600 mt-1">
-            See past workouts
-          </div>
-        </Link>
-      </div>
-    </div>
+      <Toast message={toast} onDismiss={dismissToast} />
+    </>
   );
 }
