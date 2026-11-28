@@ -195,7 +195,7 @@ export default function ExercisesPage() {
 
         {!loading && exercises.length > 0 && (
           <>
-            <div role="group" aria-label="Filter by category" className="flex gap-2 overflow-x-auto pb-1">
+            <div role="group" aria-label="Filter by category" className="flex gap-2 -mx-4 px-4 pb-1 overflow-x-auto scrollbar-none md:flex-wrap md:mx-0 md:px-0 md:overflow-visible">
               <CategoryChip form="filter" label="All" pressed={filter === "all"} onClick={() => setFilter("all")} />
               {CATEGORY_ORDER.map((c) => (
                 <CategoryChip key={c} form="filter" category={c} pressed={filter === c} onClick={() => setFilter(c)} />

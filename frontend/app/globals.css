@@ -28,3 +28,12 @@
     transition-duration: 1ms !important;
   }
 }
+
+@layer utilities {
+  /* Horizontal chip rows on phones: swipeable, no scrollbar. */
+  .scrollbar-none { scrollbar-width: none; }
+  .scrollbar-none::-webkit-scrollbar { display: none; }
+  /* Room for the bottom tab bar plus the home indicator. */
+  .pb-tabbar-safe { padding-bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom)); }
+  .bottom-tabbar-safe { bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom)); }
+}

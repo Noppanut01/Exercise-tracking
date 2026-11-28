@@ -43,6 +43,13 @@ Newest entries go at the top of the log. Keep "Next up" current.
 
 ## Log
 
+### 2026-11-29 (local), responsive pass
+- Audited every page at 320, 375×667, 375×812, ~600, 768×1024, 812×375 (phone on its side) and 1280×800. No horizontal overflow anywhere at 320.
+- Session on short landscape screens (`(orientation: landscape) and (max-height: 600px)`, `useMediaQuery`): was 650px tall in a 375px screen. Now a two-column `Stage`: picture (or the ring) left; heading, ring/reps and actions right. Small 160px ring, reps count at `num-hero`, time controls stacked beside the ring. The right column centres with `my-auto` and scrolls if it ever overflows. Portrait layout unchanged. New pattern the owner can veto: it reuses system sizes only.
+- Exercises filter chips: swipe row with no scrollbar on phones (bleeds to the screen edge), wraps from 768px.
+- Sets: 2-column card grid from 768px (README: "2-column grid for … cards").
+- Safe areas (viewport-fit=cover): page bottom padding and the toast clear the home indicator (`pb-tabbar-safe`, `bottom-tabbar-safe` in globals.css); side insets for the notch in AppShell and the session; session pages use `min-h-dvh`.
+
 ### 2026-11-29 (local), session shows the picture right away
 - Owner asked for the picture to show without a tap. Removed "Show how" and its sheet. When the exercise has a picture, the session shows it inline (fills the leftover height, min 160px, frames animate) and the time-based ring switches to the small 160px CircularTimer (`size="sm"`, `.wl-timer-sm` in reference.css: digits `num-hero`). Reps keep the 96px count. No picture = the old layout.
 - `ui/ExerciseImage` got `size="fill"`; Tailwind `timer-ring-sm` (160px) for size and min-height.

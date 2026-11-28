@@ -4,6 +4,7 @@ import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import api from "@/lib/api";
 import { localISODate } from "@/lib/dates";
+import { useMediaQuery } from "@/lib/useMediaQuery";
 import { buildSteps, workTarget, type Step, type WorkStep } from "@/lib/session";
 import type { WorkoutLog, WorkoutSet, WorkoutStats } from "@/types";
 import { Button } from "@/components/ui/Button";
@@ -81,6 +82,8 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
   const router = useRouter();
   const beep = useBeep();
   useWakeLock();
+  /** Short and wide (a phone on its side): two columns so nothing falls below the fold. */
+  const compact = useMediaQuery(COMPACT_QUERY);
 
   const [set, setSet] = useState<WorkoutSet | null>(null);
   const [loadError, setLoadError] = useState(false);
@@ -226,7 +229,7 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
   // ---------- Loading / error / empty ----------
   if (!set || steps.length === 0) {
     return (
-      <main className="flex flex-col gap-4 min-h-screen p-4 bg-surface">
+      <main className="flex flex-col gap-4 min-h-dvh p-4 bg-surface" style={SAFE_AREA}>
         <div className="flex items-center">
           <IconButton icon="close" session aria-label="Back to sets" onClick={() => router.push("/sets")} />
         </div>
@@ -258,7 +261,7 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
     const wasWorkoutDay = !!todayLog && !todayLog.is_rest_day && todayLog.completed_sets.length > 0;
     const streak = (stats?.current_streak ?? 0) + (wasWorkoutDay ? 0 : 1);
     return (
-      <main className="flex flex-col gap-4 min-h-screen max-w-content mx-auto p-4 bg-surface">
+      <main className="flex flex-col gap-4 min-h-dvh max-w-content mx-auto p-4 bg-surface" style={SAFE_AREA}>
         {liveRegion}
         <div className="flex-1 grid place-items-center">
           <div className="flex flex-col items-center gap-2 text-center">
@@ -311,7 +314,10 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
   const cat = CATEGORY_META[work.exercise.exercise.category];
 
   return (
-    <main className="flex flex-col gap-4 min-h-screen max-w-content mx-auto p-4 bg-surface">
+    <main
+      className={`flex flex-col mx-auto bg-surface ${compact ? "h-dvh gap-2 px-4 py-2" : "min-h-dvh max-w-content gap-4 p-4"}`}
+      style={SAFE_AREA}
+    >
       {liveRegion}
 
       <div className="flex items-center justify-between gap-2">
@@ -337,92 +343,110 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
       )}
 
       {step.kind === "rest" ? (
-        <>
-          <div className="text-center">
-            <h1 className="text-title-lg">Rest</h1>
-            <p className="text-ink-muted">
-              {step.betweenSets
-                ? "Breathe. Next set when you're ready."
-                : step.next.exercise.type === "reps"
-                  ? "Breathe. Next exercise when you're ready."
-                  : "Breathe. The next exercise starts by itself."}
-            </p>
-          </div>
-          <div className="flex-1 flex flex-col items-center justify-center gap-4">
-            {clock && <CircularTimer total={clock.total} remaining={clock.left} mode="rest" paused={paused} />}
-            <div className="flex items-center gap-3 w-full px-4 py-3 bg-surface-raised border-hairline border-border rounded-lg">
-              {step.next.exercise.exercise.images.length > 0 ? (
-                <ExerciseImage srcs={step.next.exercise.exercise.images.map(api.mediaUrl.bind(api))} alt="" />
-              ) : (
-                <Icon name={step.next.exercise.exercise.category} size={24} className={cat.text} />
-              )}
-              <div className="min-w-0">
-                <small className="block text-caption text-ink-muted">Next</small>
-                <b className="text-body-strong tabular-nums">
-                  {step.next.exercise.exercise.name}
-                  {step.next.setCount > 1 && ` · set ${step.next.setIndex + 1}/${step.next.setCount}`} · {workTarget(step.next)}
-                </b>
-              </div>
+        <Stage
+          compact={compact}
+          heading={
+            <div className="text-center">
+              <h1 className="text-title-lg">Rest</h1>
+              <p className="text-ink-muted">
+                {step.betweenSets
+                  ? "Breathe. Next set when you're ready."
+                  : step.next.exercise.type === "reps"
+                    ? "Breathe. Next exercise when you're ready."
+                    : "Breathe. The next exercise starts by itself."}
+              </p>
             </div>
-          </div>
-          <SessionButton label="Skip rest" icon="skip" variant="secondary" onClick={next} />
-        </>
+          }
+          main={
+            clock && (
+              <CircularTimer total={clock.total} remaining={clock.left} mode="rest" paused={paused} size={compact ? "sm" : "md"} />
+            )
+          }
+          actions={
+            <>
+              <div className="flex items-center gap-3 w-full px-4 py-3 bg-surface-raised border-hairline border-border rounded-lg">
+                {step.next.exercise.exercise.images.length > 0 ? (
+                  <ExerciseImage srcs={step.next.exercise.exercise.images.map(api.mediaUrl.bind(api))} alt="" />
+                ) : (
+                  <Icon name={step.next.exercise.exercise.category} size={24} className={cat.text} />
+                )}
+                <div className="min-w-0">
+                  <small className="block text-caption text-ink-muted">Next</small>
+                  <b className="text-body-strong tabular-nums">
+                    {step.next.exercise.exercise.name}
+                    {step.next.setCount > 1 && ` · set ${step.next.setIndex + 1}/${step.next.setCount}`} · {workTarget(step.next)}
+                  </b>
+                </div>
+              </div>
+              <SessionButton label="Skip rest" icon="skip" variant="secondary" onClick={next} />
+            </>
+          }
+        />
       ) : step.exercise.type === "time" ? (
-        <>
-          <ExerciseHeading step={step} subtitle={`Time · ${step.exercise.duration_seconds ?? 0}s`} />
-          {hasPicture(step) && <HowToPicture step={step} />}
-          <div className={hasPicture(step) ? "grid place-items-center" : "flex-1 grid place-items-center"}>
-            {clock && (
+        <Stage
+          compact={compact}
+          heading={<ExerciseHeading step={step} subtitle={`Time · ${step.exercise.duration_seconds ?? 0}s`} />}
+          picture={hasPicture(step) ? <HowToPicture step={step} /> : undefined}
+          actionsBesideMain
+          main={
+            clock && (
               <CircularTimer
                 total={clock.total}
                 remaining={clock.left}
                 mode="work"
                 paused={paused}
-                size={hasPicture(step) ? "sm" : "md"}
+                size={compact || hasPicture(step) ? "sm" : "md"}
                 nextLabel={paused ? "Tap resume to go on" : "Moves on by itself"}
               />
-            )}
-          </div>
-          <div className="flex items-center justify-center gap-4 pb-4">
-            {paused ? (
-              <IconButton icon="play" variant="outline" session aria-label="Resume" onClick={resume} />
-            ) : (
-              <IconButton icon="pause" variant="outline" session aria-label="Pause" onClick={pause} />
-            )}
-            <IconButton icon="skip" variant="outline" session aria-label="Skip exercise" onClick={next} />
-          </div>
-        </>
+            )
+          }
+          actions={
+            <div className={`flex items-center justify-center gap-4 ${compact ? "flex-col" : "pb-4"}`}>
+              {paused ? (
+                <IconButton icon="play" variant="outline" session aria-label="Resume" onClick={resume} />
+              ) : (
+                <IconButton icon="pause" variant="outline" session aria-label="Pause" onClick={pause} />
+              )}
+              <IconButton icon="skip" variant="outline" session aria-label="Skip exercise" onClick={next} />
+            </div>
+          }
+        />
       ) : (
-        <>
-          <ExerciseHeading
-            step={step}
-            subtitle={
-              waiting
-                ? "Rest finished"
-                : idx < steps.length - 1 && step.setIndex === step.setCount - 1 && (step.exercise.rest_after_seconds ?? 0) > 0
-                  ? `Reps · rest ${step.exercise.rest_after_seconds}s after`
-                  : "Reps"
-            }
-          />
-          {hasPicture(step) && <HowToPicture step={step} />}
-          <div className={hasPicture(step) ? "grid place-items-center" : "flex-1 grid place-items-center"}>
+        <Stage
+          compact={compact}
+          heading={
+            <ExerciseHeading
+              step={step}
+              subtitle={
+                waiting
+                  ? "Rest finished"
+                  : idx < steps.length - 1 && step.setIndex === step.setCount - 1 && (step.exercise.rest_after_seconds ?? 0) > 0
+                    ? `Reps · rest ${step.exercise.rest_after_seconds}s after`
+                    : "Reps"
+              }
+            />
+          }
+          picture={hasPicture(step) ? <HowToPicture step={step} /> : undefined}
+          main={
             <div className="text-center">
-              <b className="block text-num-timer tabular-nums">{step.exercise.reps ?? 0}</b>
-              <span className="text-title text-ink-muted">
+              <b className={`block tabular-nums ${compact ? "text-num-hero" : "text-num-timer"}`}>{step.exercise.reps ?? 0}</b>
+              <span className={`text-ink-muted ${compact ? "text-heading" : "text-title"}`}>
                 {waiting && step.setCount > 1 ? `reps · set ${step.setIndex + 1}` : "reps"}
               </span>
             </div>
-          </div>
-          {waiting ? (
-            <SessionButton
-              label={step.setIndex > 0 ? "Start next set" : "Start"}
-              icon="play"
-              onClick={() => setWaiting(false)}
-            />
-          ) : (
-            <SessionButton label="Done" icon="check" onClick={next} />
-          )}
-        </>
+          }
+          actions={
+            waiting ? (
+              <SessionButton
+                label={step.setIndex > 0 ? "Start next set" : "Start"}
+                icon="play"
+                onClick={() => setWaiting(false)}
+              />
+            ) : (
+              <SessionButton label="Done" icon="check" onClick={next} />
+            )
+          }
+        />
       )}
 
       <ConfirmDialog
@@ -441,11 +465,83 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
 
 const hasPicture = (step: WorkStep) => step.exercise.exercise.images.length > 0;
 
+/** Phones on their side and other short screens. */
+const COMPACT_QUERY = "(orientation: landscape) and (max-height: 600px)";
+
+/** Keeps controls clear of the notch and the home indicator (viewport-fit=cover). */
+const SAFE_AREA = {
+  paddingLeft: "max(var(--space-4), env(safe-area-inset-left))",
+  paddingRight: "max(var(--space-4), env(safe-area-inset-right))",
+  paddingBottom: "max(var(--space-4), env(safe-area-inset-bottom))",
+} as const;
+
+/**
+ * One session state's layout.
+ * Tall screens: heading, picture, main (timer or reps), actions, top to bottom.
+ * Compact (short landscape): picture (or main) on the left, everything else on the right.
+ */
+function Stage({
+  compact,
+  heading,
+  picture,
+  main,
+  actions,
+  actionsBesideMain = false,
+}: {
+  compact: boolean;
+  heading: React.ReactNode;
+  picture?: React.ReactNode;
+  main: React.ReactNode;
+  actions: React.ReactNode;
+  /** Compact only: put the actions next to the main block (time controls beside the ring). */
+  actionsBesideMain?: boolean;
+}) {
+  if (!compact) {
+    return (
+      <>
+        {heading}
+        {picture}
+        <div className={picture ? "grid place-items-center" : "flex-1 grid place-items-center"}>{main}</div>
+        {actions}
+      </>
+    );
+  }
+
+  const right = picture ? (
+    actionsBesideMain ? (
+      <div className="flex items-center justify-center gap-4">
+        {main}
+        {actions}
+      </div>
+    ) : (
+      <>
+        <div className="grid place-items-center">{main}</div>
+        {actions}
+      </>
+    )
+  ) : (
+    actions
+  );
+
+  return (
+    <div className="flex-1 min-h-0 grid grid-cols-2 gap-4">
+      <div className="flex flex-col items-center justify-center min-h-0">{picture ?? main}</div>
+      {/* my-auto centres when there's room and starts at the top when there isn't (justify-center would clip). */}
+      <div className="flex flex-col min-h-0 overflow-y-auto scrollbar-none">
+        <div className="my-auto flex flex-col gap-2">
+          {heading}
+          {right}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** The how-to picture, shown right away. It takes the space left over (at least 160px) and never pushes the controls. */
 function HowToPicture({ step }: { step: WorkStep }) {
   const ex = step.exercise.exercise;
   return (
-    <div className="relative flex-1 min-h-timer-ring-sm rounded-lg bg-surface-muted overflow-hidden">
+    <div className="relative flex-1 w-full min-h-timer-ring-sm rounded-lg bg-surface-muted overflow-hidden">
       <ExerciseImage size="fill" srcs={ex.images.map(api.mediaUrl.bind(api))} alt={`How to do ${ex.name}`} />
     </div>
   );

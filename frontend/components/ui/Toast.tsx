@@ -25,7 +25,7 @@ export function Toast({ message, action, duration, onDismiss }: ToastProps) {
   return (
     <div
       role="status"
-      className="fixed inset-x-0 bottom-tabbar-height md:bottom-0 z-40 flex justify-center px-4 pb-4 pointer-events-none"
+      className="fixed inset-x-0 bottom-tabbar-safe md:bottom-0 z-40 flex justify-center px-4 pb-4 pointer-events-none"
     >
       {message && (
         <div className="pointer-events-auto inline-flex items-center gap-3 py-3 pr-2 pl-4 rounded-md bg-ink text-surface-raised shadow-2 text-small font-medium motion-safe:animate-toast-in">

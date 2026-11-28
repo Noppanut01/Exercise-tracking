@@ -69,18 +69,22 @@ export default function SetsPage() {
           </div>
         )}
 
-        {sets.map((s) => (
-          <SetCard
-            key={s.id}
-            name={s.name}
-            exerciseCount={s.exercise_count}
-            estMinutes={Math.max(1, Math.round(s.est_seconds / 60))}
-            timesDone={s.times_done}
-            categories={s.categories}
-            startHref={`/sets/${s.id}/start`}
-            editHref={`/sets/${s.id}`}
-          />
-        ))}
+        {sets.length > 0 && (
+          <div className="grid gap-3 md:grid-cols-2">
+            {sets.map((s) => (
+              <SetCard
+                key={s.id}
+                name={s.name}
+                exerciseCount={s.exercise_count}
+                estMinutes={Math.max(1, Math.round(s.est_seconds / 60))}
+                timesDone={s.times_done}
+                categories={s.categories}
+                startHref={`/sets/${s.id}/start`}
+                editHref={`/sets/${s.id}`}
+              />
+            ))}
+          </div>
+        )}
       </div>
     </>
   );

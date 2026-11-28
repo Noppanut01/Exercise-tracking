@@ -16,6 +16,9 @@ const isCurrent = (pathname: string, href: string) =>
   href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 
 /** Bottom tab bar on phones, top nav from 768px. Hidden during a workout session. */
+/** Side insets for the notch when a phone is on its side (viewport-fit=cover). */
+const SAFE_X = { paddingLeft: "env(safe-area-inset-left)", paddingRight: "env(safe-area-inset-right)" } as const;
+
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? "/";
   const inSession = /^\/sets\/[^/]+\/start/.test(pathname);
@@ -50,7 +53,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
       </header>
 
-      <main className="mx-auto w-full max-w-content pb-tabbar-height md:pb-8">{children}</main>
+      <main className="mx-auto w-full max-w-content pb-tabbar-safe md:pb-8" style={SAFE_X}>
+        {children}
+      </main>
 
       {/* Bottom tab bar (<768px) */}
       <nav
