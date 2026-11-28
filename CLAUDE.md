@@ -101,7 +101,7 @@ If anything here conflicts with your defaults or with an older pattern in the co
 Do not read or edit `.env*`, `appsettings*.json`, `web.config` or any config containing secrets. Ask the owner if you need a value from them.
 
 ## Deploy
-Railway, two services plus a volume. Steps, env vars and backup are in `DEPLOY.md`.
+The live app runs on the owner's MacBook (LaunchAgents) and is reached over Tailscale; see `DEPLOY.md`. To ship: merge into `main`, then run `deploy/home/workout-logger.sh update`. Real data is `~/WorkoutLogger/data` (never the dev `data/`). Railway configs remain as a paid alternative.
 
 ## Run locally
 ```bash
@@ -123,7 +123,7 @@ Run uvicorn from `backend/` as `app.main:app`. `cd app && python main.py` fails,
 - For UI changes, actually open the page in a browser.
 
 ## Git workflow (cloud + local)
-- The working branch is `claude/read-context-md-m0fcE`. `main` holds the same rebuild (merged 2026-11-28) and is the branch Railway deploys, so merge into `main` only when a change is ready to go live. `dev` still holds the **old** AI-analysis app.
+- The working branch is `claude/read-context-md-m0fcE`. `main` is what goes live (`deploy/home/workout-logger.sh update` pulls it), so merge into `main` only when a change is ready. `dev` still holds the **old** AI-analysis app.
 - Always `git pull` before starting and push when you stop, so the other environment sees the work.
 - **Update `PROGRESS.md` in the same commit** as the work it describes (what you did, what's next, any gotchas).
 - Cloud sessions sometimes can't push (no GitHub credentials). If that happens, say so clearly rather than leaving the work silently unpushed.

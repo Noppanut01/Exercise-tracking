@@ -18,12 +18,12 @@ Newest entries go at the top of the log. Keep "Next up" current.
 | History page `/history` (calendar + log a day) | ✅ Month calendar with streak chain, legend, month totals; day sheet to switch Workout/Rest, add/remove sets, rest note, clear a day |
 | Exercise pictures | ✅ Upload your own (photo/GIF) or pick from free-exercise-db; thumbnails in lists, picture shown right away in the session (small 160px timer beside it), Next-card thumbnail |
 | Hand-logged activities | ✅ "Log activity" on the Today card (run, badminton…): pick or create an exercise, time, optional km, note. Counts as a workout day |
-| Deployment | 🟡 Ready for Railway (Dockerfiles, `railway.json`, proxy, password, backup, `DEPLOY.md`). Not deployed yet: needs the owner's Railway account |
+| Deployment | ✅ Running on the owner's MacBook (`deploy/home/workout-logger.sh`, LaunchAgents, 127.0.0.1:3100/8100). ⏳ Tailscale install + `tailscale serve --bg 3100` by the owner. Railway trial expired (configs kept) |
 | Automated tests | ⏳ None |
 
 ## Next up (in order)
-1. **Deploy on Railway** (owner): follow `DEPLOY.md`, deploying from `main`.
-2. After the first deploy: check the password prompt on the phone, log a day, download `/api/backup`.
+1. **Owner:** install Tailscale on the Mac and phone, enable MagicDNS + HTTPS, run `tailscale serve --bg 3100` (steps in `DEPLOY.md`).
+2. After that: open the app on the phone, check a session, log an activity, download `/api/backup`.
 
 ## Known issues / tech debt
 - `GET /logs/stats/summary`: `total_exercises` actually counts completed-set log entries (misnamed).
@@ -43,6 +43,13 @@ Newest entries go at the top of the log. Keep "Next up" current.
 - The day note on History is the rest-day note only (`rest_day_note`). Workout days have per-set notes (set from the session), shown read-only in the day sheet.
 
 ## Log
+
+### 2026-11-29 (local), moved from Railway to the owner's Mac + Tailscale
+- Railway: the trial had expired and the only service there was the old app (build failed 11 months ago); the rebuild was never deployed there, so nothing to migrate. Owner wanted free; chose their own computer + Tailscale.
+- `deploy/home/workout-logger.sh` (install/update/status/logs/uninstall): separate clone of `main` in `~/WorkoutLogger/app`, data in `~/WorkoutLogger/data` (copied once from the dev `data/`), standalone Next build, two LaunchAgents with RunAtLoad + KeepAlive, bound to 127.0.0.1 (backend 8100, frontend 3100), no password (tailnet-only).
+- Installed and checked on this Mac: both services running, app answers on 127.0.0.1:3100 with the copied data and pictures, killing the backend brings it back in ~4s.
+- Gotcha: leftover `next start` test servers rename themselves `next-server`, so `pkill -f "node server.js"` misses them; they held port 3100. Find them with `lsof -iTCP:3100 -sTCP:LISTEN`.
+- Gotcha: a MacBook asleep (lid closed) = app unreachable. See `DEPLOY.md` for the power setting.
 
 ### 2026-11-29 (local), hand-logged activities
 - Owner: things done away from the screen (running, badminton) should be loggable. Decisions: they **count as a workout day** for the streak (rule updated in `CLAUDE.md`), record time + optional distance (km) + note, pick from the exercise library (or create one in the sheet), button on the Today card only.

@@ -1,4 +1,43 @@
-# Deploying Workout Logger (Railway)
+# Deploying Workout Logger
+
+**Current setup (2026-11-29): the owner's MacBook + Tailscale** (free; Railway's trial ran out).
+The Railway instructions further down still work if you ever move to a paid host.
+
+## Home: this Mac + Tailscale
+
+```
+Phone (Tailscale app) ──HTTPS, tailnet only──▶ tailscale serve ──▶ 127.0.0.1:3100 Next.js (standalone)
+                                                                        │ /api/* proxy
+                                                                        ▼
+                                                    127.0.0.1:8100 FastAPI ──▶ ~/WorkoutLogger/data
+```
+
+`deploy/home/workout-logger.sh` does the Mac side:
+
+| Command | What it does |
+|---|---|
+| `install` | Clones `main` from this checkout into `~/WorkoutLogger/app`, copies `data/` once into `~/WorkoutLogger/data`, builds, and installs two LaunchAgents (`com.workoutlogger.backend`, `com.workoutlogger.frontend`) that start at login and restart if they crash. |
+| `update` | After merging into `main`: pull, rebuild, restart. **This is "deploy" now.** |
+| `status` / `logs` | Are both up; last log lines (`~/WorkoutLogger/logs`). |
+| `uninstall` | Stops and removes the LaunchAgents. Keeps the data and the app copy. |
+
+- Both services listen on `127.0.0.1` only, so nothing is open to the Wi-Fi network. No `APP_PASSWORD`: only devices in your tailnet can reach it.
+- Your real data is `~/WorkoutLogger/data` (separate from the dev checkout's `data/`, which stays for testing). Back it up: Time Machine, or open `/api/backup` in the app.
+- The app is only reachable while the Mac is **awake**. Closing the lid sleeps a MacBook. On power, turn on System Settings → Battery → Options → *Prevent automatic sleeping on power adapter when the display is off*.
+
+### Tailscale (once, by the owner)
+1. Install Tailscale on the Mac (tailscale.com/download or the Mac App Store) and sign in.
+2. Install Tailscale on the phone and sign in with the same account.
+3. In the Tailscale admin console → DNS: turn on **MagicDNS** and **HTTPS Certificates**.
+4. On the Mac: `tailscale serve --bg 3100` (with the App Store app, the CLI is
+   `/Applications/Tailscale.app/Contents/MacOS/Tailscale`). It prints the URL,
+   `https://<mac-name>.<tailnet>.ts.net`. Open it on the phone and *Add to Home Screen*.
+
+`serve` is remembered across restarts. `tailscale serve status` shows it; `tailscale serve --https=443 off` removes it.
+
+---
+
+# Railway (alternative, paid)
 
 Two Railway services from this repo, in one project:
 
@@ -27,7 +66,7 @@ Read at runtime, so changing them only needs a redeploy, not a rebuild.
 
 Names and menus below are Railway's at the time of writing; they move around sometimes.
 
-1. **Branch:** deploy from `main` (the rebuild was merged into it on 2026-11-28).
+1. **Branch:** deploy from `main`.
    Work happens on `claude/read-context-md-m0fcE`; merging into `main` is what goes live.
 2. **New project** → *Deploy from GitHub repo* → this repo. Rename the service to **`backend`**
    (the private hostname `backend.railway.internal` comes from this name).
