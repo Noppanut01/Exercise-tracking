@@ -18,12 +18,12 @@ Newest entries go at the top of the log. Keep "Next up" current.
 | History page `/history` (calendar + log a day) | ✅ Month calendar with streak chain, legend, month totals; day sheet to switch Workout/Rest, add/remove sets, rest note, clear a day |
 | Exercise pictures | ✅ Upload your own (photo/GIF) or pick from free-exercise-db; thumbnails in lists, picture shown right away in the session (small 160px timer beside it), Next-card thumbnail |
 | Hand-logged activities | ✅ "Log activity" on the Today card (run, badminton…): pick or create an exercise, time, optional km, note. Counts as a workout day |
-| Deployment | ✅ Running on the owner's MacBook (`deploy/home/workout-logger.sh`, LaunchAgents, 127.0.0.1:3100/8100). ⏳ Tailscale install + `tailscale serve --bg 3100` by the owner. Railway trial expired (configs kept) |
+| Deployment | ✅ Running on the owner's MacBook (`deploy/home/workout-logger.sh`, LaunchAgents, 127.0.0.1:3100/8100). ✅ Tailscale serve on (HTTPS, tailnet only). ⏳ Phone not in the tailnet yet. Railway trial expired (configs kept) |
 | Automated tests | ⏳ None |
 
 ## Next up (in order)
-1. **Owner:** install Tailscale on the Mac and phone, enable MagicDNS + HTTPS, run `tailscale serve --bg 3100` (steps in `DEPLOY.md`).
-2. After that: open the app on the phone, check a session, log an activity, download `/api/backup`.
+1. **Owner:** sign in to Tailscale on the phone (same account), open the `https://<mac>.<tailnet>.ts.net` URL, Add to Home Screen.
+2. Then on the phone: run a session, log an activity, download `/api/backup` once.
 
 ## Known issues / tech debt
 - `GET /logs/stats/summary`: `total_exercises` actually counts completed-set log entries (misnamed).
@@ -43,6 +43,10 @@ Newest entries go at the top of the log. Keep "Next up" current.
 - The day note on History is the rest-day note only (`rest_day_note`). Workout days have per-set notes (set from the session), shown read-only in the day sheet.
 
 ## Log
+
+### 2026-11-29 (local), Tailscale serve on
+- Owner installed Tailscale on the Mac and enabled MagicDNS, HTTPS certificates and Serve. `tailscale serve --bg 3100` → the Mac's `*.ts.net` HTTPS name proxies to 127.0.0.1:3100 (tailnet only). Checked over HTTPS: `/healthz`, `/api/health`, stats and the home page all 200; Let's Encrypt cert (first request ~25s while it's issued, then ~0.1s).
+- Gotcha: `tailscale serve` waits with "Serve is not enabled on your tailnet" until the owner approves it in the admin console, and needs HTTPS certificates on (DNS page). Running it twice at once gives a harmless "etag mismatch".
 
 ### 2026-11-29 (local), moved from Railway to the owner's Mac + Tailscale
 - Railway: the trial had expired and the only service there was the old app (build failed 11 months ago); the rebuild was never deployed there, so nothing to migrate. Owner wanted free; chose their own computer + Tailscale.
