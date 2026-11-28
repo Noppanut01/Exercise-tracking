@@ -43,6 +43,10 @@ Newest entries go at the top of the log. Keep "Next up" current.
 
 ## Log
 
+### 2026-11-29 (local), session side by side on large screens
+- Owner asked for picture left / timer right on big screens. Two-column `Stage` now applies when landscape and either short (≤600px tall, phone on its side) or wide (≥768px, tablet/laptop/desktop): `TWO_COL_QUERY`. On large screens it's used only when the exercise has a picture (`sideBySide`); rests and picture-less exercises stay one column there. Large two-column keeps the full 280px ring and 96px reps; short screens keep the 160px ring. The picture has no muted frame in two columns (it would be mostly empty bars).
+- Checked: 1320×900, 1024×700 (fits, no scroll), 768×1024 portrait (one column), 812×375, 375×812 (unchanged).
+
 ### 2026-11-29 (local), responsive pass
 - Audited every page at 320, 375×667, 375×812, ~600, 768×1024, 812×375 (phone on its side) and 1280×800. No horizontal overflow anywhere at 320.
 - Session on short landscape screens (`(orientation: landscape) and (max-height: 600px)`, `useMediaQuery`): was 650px tall in a 375px screen. Now a two-column `Stage`: picture (or the ring) left; heading, ring/reps and actions right. Small 160px ring, reps count at `num-hero`, time controls stacked beside the ring. The right column centres with `my-auto` and scrolls if it ever overflows. Portrait layout unchanged. New pattern the owner can veto: it reuses system sizes only.

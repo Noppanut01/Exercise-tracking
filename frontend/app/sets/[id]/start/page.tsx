@@ -82,8 +82,10 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
   const router = useRouter();
   const beep = useBeep();
   useWakeLock();
-  /** Short and wide (a phone on its side): two columns so nothing falls below the fold. */
-  const compact = useMediaQuery(COMPACT_QUERY);
+  /** Landscape and either short (a phone on its side) or large (tablet, laptop): picture left, the rest right. */
+  const twoCol = useMediaQuery(TWO_COL_QUERY);
+  /** Short screens get the 160px ring and the smaller reps count. */
+  const short = useMediaQuery(SHORT_QUERY);
 
   const [set, setSet] = useState<WorkoutSet | null>(null);
   const [loadError, setLoadError] = useState(false);
@@ -311,11 +313,14 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
     : "";
 
   const exerciseCountLabel = `Exercise ${shown.exIndex + 1}/${set.exercises.length}`;
+  // Side by side on short landscape screens (to fit) and on large landscape screens when there's a picture.
+  const pictureNow = step.kind === "work" && hasPicture(step);
+  const sideBySide = twoCol && (short || pictureNow);
   const cat = CATEGORY_META[work.exercise.exercise.category];
 
   return (
     <main
-      className={`flex flex-col mx-auto bg-surface ${compact ? "h-dvh gap-2 px-4 py-2" : "min-h-dvh max-w-content gap-4 p-4"}`}
+      className={`flex flex-col mx-auto bg-surface ${sideBySide ? `h-dvh ${short ? "gap-2 px-4 py-2" : "gap-4 p-4"}` : "min-h-dvh max-w-content gap-4 p-4"}`}
       style={SAFE_AREA}
     >
       {liveRegion}
@@ -344,7 +349,7 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
 
       {step.kind === "rest" ? (
         <Stage
-          compact={compact}
+          twoCol={sideBySide}
           heading={
             <div className="text-center">
               <h1 className="text-title-lg">Rest</h1>
@@ -359,7 +364,7 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
           }
           main={
             clock && (
-              <CircularTimer total={clock.total} remaining={clock.left} mode="rest" paused={paused} size={compact ? "sm" : "md"} />
+              <CircularTimer total={clock.total} remaining={clock.left} mode="rest" paused={paused} size={short ? "sm" : "md"} />
             )
           }
           actions={
@@ -384,10 +389,10 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
         />
       ) : step.exercise.type === "time" ? (
         <Stage
-          compact={compact}
+          twoCol={sideBySide}
           heading={<ExerciseHeading step={step} subtitle={`Time · ${step.exercise.duration_seconds ?? 0}s`} />}
-          picture={hasPicture(step) ? <HowToPicture step={step} /> : undefined}
-          actionsBesideMain
+          picture={hasPicture(step) ? <HowToPicture step={step} framed={!sideBySide} /> : undefined}
+          actionsBesideMain={short}
           main={
             clock && (
               <CircularTimer
@@ -395,13 +400,13 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
                 remaining={clock.left}
                 mode="work"
                 paused={paused}
-                size={compact || hasPicture(step) ? "sm" : "md"}
+                size={short || (!sideBySide && hasPicture(step)) ? "sm" : "md"}
                 nextLabel={paused ? "Tap resume to go on" : "Moves on by itself"}
               />
             )
           }
           actions={
-            <div className={`flex items-center justify-center gap-4 ${compact ? "flex-col" : "pb-4"}`}>
+            <div className={`flex items-center justify-center gap-4 ${sideBySide && short ? "flex-col" : sideBySide ? "" : "pb-4"}`}>
               {paused ? (
                 <IconButton icon="play" variant="outline" session aria-label="Resume" onClick={resume} />
               ) : (
@@ -413,7 +418,7 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
         />
       ) : (
         <Stage
-          compact={compact}
+          twoCol={sideBySide}
           heading={
             <ExerciseHeading
               step={step}
@@ -426,11 +431,11 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
               }
             />
           }
-          picture={hasPicture(step) ? <HowToPicture step={step} /> : undefined}
+          picture={hasPicture(step) ? <HowToPicture step={step} framed={!sideBySide} /> : undefined}
           main={
             <div className="text-center">
-              <b className={`block tabular-nums ${compact ? "text-num-hero" : "text-num-timer"}`}>{step.exercise.reps ?? 0}</b>
-              <span className={`text-ink-muted ${compact ? "text-heading" : "text-title"}`}>
+              <b className={`block tabular-nums ${short ? "text-num-hero" : "text-num-timer"}`}>{step.exercise.reps ?? 0}</b>
+              <span className={`text-ink-muted ${short ? "text-heading" : "text-title"}`}>
                 {waiting && step.setCount > 1 ? `reps · set ${step.setIndex + 1}` : "reps"}
               </span>
             </div>
@@ -465,8 +470,9 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
 
 const hasPicture = (step: WorkStep) => step.exercise.exercise.images.length > 0;
 
-/** Phones on their side and other short screens. */
-const COMPACT_QUERY = "(orientation: landscape) and (max-height: 600px)";
+/** Two columns: landscape phones (short) and landscape tablets/laptops/desktops (wide). Comma = or. */
+const TWO_COL_QUERY = "(orientation: landscape) and (max-height: 600px), (orientation: landscape) and (min-width: 768px)";
+const SHORT_QUERY = "(max-height: 600px)";
 
 /** Keeps controls clear of the notch and the home indicator (viewport-fit=cover). */
 const SAFE_AREA = {
@@ -478,25 +484,25 @@ const SAFE_AREA = {
 /**
  * One session state's layout.
  * Tall screens: heading, picture, main (timer or reps), actions, top to bottom.
- * Compact (short landscape): picture (or main) on the left, everything else on the right.
+ * Two columns (landscape): picture (or main) on the left, everything else on the right.
  */
 function Stage({
-  compact,
+  twoCol,
   heading,
   picture,
   main,
   actions,
   actionsBesideMain = false,
 }: {
-  compact: boolean;
+  twoCol: boolean;
   heading: React.ReactNode;
   picture?: React.ReactNode;
   main: React.ReactNode;
   actions: React.ReactNode;
-  /** Compact only: put the actions next to the main block (time controls beside the ring). */
+  /** Two columns only: put the actions next to the main block (time controls beside the ring on short screens). */
   actionsBesideMain?: boolean;
 }) {
-  if (!compact) {
+  if (!twoCol) {
     return (
       <>
         {heading}
@@ -538,10 +544,11 @@ function Stage({
 }
 
 /** The how-to picture, shown right away. It takes the space left over (at least 160px) and never pushes the controls. */
-function HowToPicture({ step }: { step: WorkStep }) {
+function HowToPicture({ step, framed }: { step: WorkStep; framed: boolean }) {
   const ex = step.exercise.exercise;
   return (
-    <div className="relative flex-1 w-full min-h-timer-ring-sm rounded-lg bg-surface-muted overflow-hidden">
+    // framed: a muted box in the one-column layout. In two columns the column is tall, so the box would be mostly empty bars.
+    <div className={`relative flex-1 w-full min-h-timer-ring-sm ${framed ? "rounded-lg bg-surface-muted overflow-hidden" : ""}`}>
       <ExerciseImage size="fill" srcs={ex.images.map(api.mediaUrl.bind(api))} alt={`How to do ${ex.name}`} />
     </div>
   );
