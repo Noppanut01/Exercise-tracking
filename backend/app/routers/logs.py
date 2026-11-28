@@ -132,7 +132,7 @@ def create_log(log_data: WorkoutLogCreate, db: Session = Depends(get_db)):
     if log_data.completed_sets:
         set_ids = [cs.set_id for cs in log_data.completed_sets]
         sets = db.query(Set).filter(Set.id.in_(set_ids)).all()
-        if len(sets) != len(set_ids):
+        if len(sets) != len(set(set_ids)):
             raise HTTPException(
                 status_code=404,
                 detail="One or more sets not found"
@@ -186,7 +186,7 @@ def update_log(
         set_ids = [cs.set_id for cs in log_data.completed_sets]
         if set_ids:
             sets = db.query(Set).filter(Set.id.in_(set_ids)).all()
-            if len(sets) != len(set_ids):
+            if len(sets) != len(set(set_ids)):
                 raise HTTPException(
                     status_code=404,
                     detail="One or more sets not found"

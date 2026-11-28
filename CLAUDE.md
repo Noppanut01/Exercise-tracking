@@ -11,7 +11,7 @@ A single-user web app to:
    - Plus `rest_seconds` (rest before the next exercise) and optional `notes`.
 3. **Log each day** as a workout day (one or more completed sets) or a **planned rest day**.
 4. Track **streaks** and stats.
-5. Run a set in a **workout session** with a built-in timer (not built yet, see below).
+5. Run a set in a **workout session** with a built-in timer (see the timer rules below).
 
 The full product spec is in `CONTEXT.md`. The design system lives in `design-system/` (see **UI rules** below); `DESIGN_SYSTEM_PROMPT.md` is the brief it was generated from.
 
@@ -36,7 +36,7 @@ The full product spec is in `CONTEXT.md`. The design system lives in `design-sys
   - `types/index.ts` mirrors the backend schemas. Keep both in sync when changing the API.
   - `components/ui/`: design-system primitives (one per file). `components/ui/icons.ts` is generated from `design-system/icons/` by `node scripts/gen-icons.mjs` (run from `frontend/`).
   - `public/fonts/`: copies of `design-system/fonts/` (tokens.css loads them from `/fonts/`).
-  - `components/Timer.tsx`: old circular countdown, pre-design-system. Replace with `ui/CircularTimer` when building the session.
+  - Workout session: `app/sets/[id]/start/page.tsx` + `lib/session.ts` (flattens a set into work/rest steps). Timer UI is `ui/CircularTimer`.
 
 ## UI rules (design system)
 

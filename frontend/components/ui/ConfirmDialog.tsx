@@ -16,6 +16,8 @@ type ConfirmDialogProps = {
   onConfirm: () => void;
   onCancel: () => void;
   loading?: boolean;
+  /** Inside a workout session: 64px buttons. */
+  session?: boolean;
 };
 
 /** Blocking yes-or-no for destructive actions. Focus starts on the safe choice; Escape cancels. */
@@ -28,6 +30,7 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
   loading = false,
+  session = false,
 }: ConfirmDialogProps) {
   const panelRef = useModal(open, onCancel);
   const titleId = useId();
@@ -52,10 +55,10 @@ export function ConfirmDialog({
           {body}
         </p>
         <div className="grid gap-2 mt-5">
-          <Button variant="destructive" block loading={loading} onClick={onConfirm}>
+          <Button variant="destructive" size={session ? "lg" : "md"} block loading={loading} onClick={onConfirm}>
             {confirmLabel}
           </Button>
-          <Button variant="secondary" block data-autofocus onClick={onCancel}>
+          <Button variant="secondary" size={session ? "lg" : "md"} block data-autofocus onClick={onCancel}>
             {cancelLabel}
           </Button>
         </div>

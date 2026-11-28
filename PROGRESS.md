@@ -12,23 +12,23 @@ Newest entries go at the top of the log. Keep "Next up" current.
 | Frontend scaffold (Next 15, Tailwind, API client, types) | ✅ Done, `tsc` and `npm run build` pass |
 | Design system (`design-system/`) wired into frontend | ✅ Tokens, Tailwind theme, fonts, `<Icon>`, primitives in `components/ui/`, AppShell (tab bar / top nav) |
 | Dashboard page `/` | ✅ Rebuilt on the design system (Today card 3 states, Rest button works, stat tiles, last 5 days) |
-| Timer component | ⚠️ Old `components/Timer.tsx` predates the design system; build `ui/CircularTimer` for the session |
 | Exercises page `/exercises` | ✅ Rebuilt on the design system (filter chips, add/edit sheet, overflow → confirm delete, empty state, "Used in N sets") |
 | Sets page `/sets` (list + builder) | ✅ List of SetCards, `/sets/new` and `/sets/[id]` editor (reorder by drag or keyboard, Reps/Time, steppers, notes, remove with Undo, delete set) |
-| Workout session `/sets/[id]/start` | ⏳ Not started |
+| Workout session `/sets/[id]/start` | ✅ CircularTimer / SessionButton / ProgressBar; time auto-advances, reps wait for Done and Start next set, rests auto; finish → Log to today |
 | History page `/history` (calendar + log a day) | ⏳ Not started (404s) |
 | Deployment | ⏳ None. The old Railway configs were deleted in the rebuild |
 | Automated tests | ⏳ None |
 
 ## Next up (in order)
-1. **Workout session**: auto-advance for time-based exercises, manual Done → rest → Start for reps-based ones. Use `rest_seconds` between sets (reps) and `rest_after_seconds` before the next exercise (skip after the last). Build `ui/CircularTimer`, `ui/SessionButton`, `ui/ProgressBar` from the design system. The Start button already links to `/sets/{id}/start`. On finish, log the set to today's log (`POST /logs`, or `PUT /logs/{date}` if today exists). See the timer rules in `CLAUDE.md`.
-2. **History page**: month calendar (workout, rest, missed, today), tap a day to log or edit, and a rest-day toggle.
-3. Deployment (Railway or similar; needs a persistent volume for `data/workout.db`).
+1. **History page**: month calendar (workout, rest, missed, today), tap a day to log or edit, and a rest-day toggle. The nav already links to `/history` (404 now).
+2. Deployment (Railway or similar; needs a persistent volume for `data/workout.db`).
 
 ## Known issues / tech debt
 - `GET /logs/stats/summary`: `total_exercises` actually counts completed-set log entries (misnamed). `workouts_this_week`/`workouts_this_month` count any non-rest log, even one with no sets, so they're inconsistent with `total_workouts`.
 - Saving a log is all-or-nothing: `PUT /logs/{date}` replaces the whole `completed_sets` list. The workout session must send the existing sets plus the new one.
-- `Timer.tsx` creates a new `AudioContext` on every beep (and is off-system; replace it).
+- Session state lives only in the page: a reload or leaving mid-set starts over. Nothing is saved until **Log to today**.
+- Session beep needs a first tap to unlock audio (browser autoplay rules); a time-based exercise that starts the set beeps silently on iOS until then. Vibration + screen change always happen.
+- Re-logging today with `PUT` resets `completed_at` of the earlier entries (the whole list is replaced).
 - Theme follows the system only; there's no in-app light/dark override yet (README asks for one).
 - BottomSheet has no swipe-down-to-close yet (scrim tap, Escape and Close work).
 - Exercise routes are defined at `/exercises/`, the client calls `/exercises`, so every call goes through a 307 redirect. Works (incl. POST/PUT), but could be tidied.
@@ -37,6 +37,16 @@ Newest entries go at the top of the log. Keep "Next up" current.
 - No root `README.md` or `frontend/README.md`.
 
 ## Log
+
+### 2026-11-28 (local), workout session
+- `/sets/[id]/start` (`app/sets/[id]/start/page.tsx`) with `lib/session.ts`: a set becomes work steps (one per reps set, one per time exercise) and rest steps (`rest_seconds` between sets, `rest_after_seconds` before the next exercise, none after the last, 0s dropped).
+- Timer rules as in `CLAUDE.md`: time work and rests start and finish by themselves (beep + vibrate + screen change + polite announcement at 10s and 0); reps show **Done**; after a rest a reps set waits for **Start next set**. Pause/Resume and Skip on time work, **Skip rest** on rests. Countdown uses an end timestamp, so it doesn't drift. Screen wake lock where supported.
+- Quit opens a ConfirmDialog (timer pauses while it's open). ConfirmDialog got a `session` prop for 64px buttons.
+- Finish: check mark bump, elapsed min, streak preview (+1 only if today wasn't a workout day yet), optional note, **Log to today** → POST or PUT today's log, then back to `/`.
+- New primitives: CircularTimer, SessionButton, ProgressBar (continuous + segmented). Tailwind: `progress-seg` 6px, `finish-mark` 96px, `animate-tick` (urgent pulse), `transition-ring`.
+- Fixed: logging the same set twice in one day returned 404 (`POST`/`PUT /logs` compared against distinct sets).
+- Deleted the old `components/Timer.tsx`.
+- Checked in the browser on a phone viewport, light + dark, Thai name: reps → rest → Start next set → time auto-start, pause/resume, urgent colour, auto-advance, quit dialog pause/resume, finish, log new day (POST) and log again (PUT). All session controls ≥64px, SessionButton 88px.
 
 ### 2026-11-28 (local), sets
 - `SetExercise.rest_after_seconds` added (rest before the next exercise); `rest_seconds` is now rest between sets only. `init_db()` runs a small additive migration (`_migrate()` in `database.py`) for existing SQLite files.

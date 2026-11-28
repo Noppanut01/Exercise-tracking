@@ -74,7 +74,9 @@ const config: Config = {
         'tab-pill-h': '28px',
         'empty-art': '72px',     // .wl-empty-art
         'day-disc': '36px',      // .wl-day button
-        'dot': '10px'            // .wl-filter .wl-dot
+        'dot': '10px',           // .wl-filter .wl-dot
+        'progress-seg': '6px',   // ProgressBar.md: segmented, 6px per set
+        'finish-mark': '96px'    // .wl-finish-mark
       },
       maxWidth: {
         'content': '720px',      // README: list content max width from 768px
@@ -153,14 +155,19 @@ const config: Config = {
         'sheet-in': { from: { transform: 'translateY(24px)', opacity: '0' }, to: { transform: 'none', opacity: '1' } },
         'toast-in': { from: { transform: 'translateY(12px)', opacity: '0' }, to: { transform: 'none', opacity: '1' } },
         shimmer: { from: { transform: 'translateX(-100%)' }, to: { transform: 'translateX(100%)' } },
-        spin: { to: { transform: 'rotate(360deg)' } }
+        spin: { to: { transform: 'rotate(360deg)' } },
+        tick: { '0%, 100%': { transform: 'scale(1)' }, '15%': { transform: 'scale(1.06)' } }  // wl-pulse
       },
       animation: {
         bump: 'bump var(--dur-celebrate) var(--ease-spring)',
         'sheet-in': 'sheet-in var(--dur-slow) var(--ease-enter)',
         'toast-in': 'toast-in var(--dur-base) var(--ease-enter)',
         shimmer: 'shimmer 1.4s var(--ease-standard) infinite',
-        spin: 'spin var(--dur-tick) linear infinite'
+        spin: 'spin var(--dur-tick) linear infinite',
+        tick: 'tick var(--dur-tick) var(--ease-standard) infinite'   // CircularTimer urgent pulse
+      },
+      transitionProperty: {
+        ring: 'stroke-dashoffset, stroke'   // .wl-timer .arc
       },
       transitionTimingFunction: {
         'standard': 'var(--ease-standard)',
