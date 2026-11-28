@@ -52,8 +52,10 @@ class SetExerciseBase(BaseModel):
     # For time-based
     duration_seconds: Optional[int] = Field(None, gt=0)
 
-    # Rest time
+    # Rest between sets (reps-based)
     rest_seconds: Optional[int] = Field(60, ge=0)
+    # Rest after this exercise, before the next one
+    rest_after_seconds: Optional[int] = Field(60, ge=0)
     notes: Optional[str] = None
 
 
@@ -108,6 +110,9 @@ class SetSummary(SetBase):
     created_at: datetime
     updated_at: datetime
     exercise_count: int = 0
+    est_seconds: int = 0
+    times_done: int = 0
+    categories: List[str] = []
 
     class Config:
         from_attributes = True

@@ -82,8 +82,11 @@ class SetExercise(Base):
     # For time-based exercises
     duration_seconds = Column(Integer, nullable=True)
 
-    # Rest time between sets (applicable to both types)
+    # Rest between sets (reps-based only)
     rest_seconds = Column(Integer, nullable=True, default=60)
+
+    # Rest after this exercise, before the next one (both types; ignored for the last exercise)
+    rest_after_seconds = Column(Integer, nullable=True, default=60)
 
     # Optional notes
     notes = Column(Text, nullable=True)

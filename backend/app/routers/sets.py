@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from typing import List
 
 from app.database import get_db
-from app.models import Set, SetExercise, Exercise
+from app.models import Set, SetExercise, Exercise, ExerciseType
 from app.schemas import (
     Set as SetSchema,
     SetSummary,
@@ -15,6 +15,34 @@ from app.schemas import (
 )
 
 router = APIRouter(prefix="/sets", tags=["sets"])
+
+SECONDS_PER_REP = 3  # design-system SetCard: reps count at about 3s each
+
+
+def estimate_seconds(set_exercises) -> int:
+    """Work time + rest between sets + rest before the next exercise (not after the last)."""
+    items = sorted(set_exercises, key=lambda se: se.order)
+    total = 0
+    for i, se in enumerate(items):
+        if se.type == ExerciseType.REPS:
+            n_sets = se.sets or 1
+            total += n_sets * (se.reps or 0) * SECONDS_PER_REP
+            total += max(n_sets - 1, 0) * (se.rest_seconds or 0)
+        else:
+            total += se.duration_seconds or 0
+        if i < len(items) - 1:
+            total += se.rest_after_seconds or 0
+    return total
+
+
+def _categories(set_exercises) -> List[str]:
+    """Distinct exercise categories in set order."""
+    seen: List[str] = []
+    for se in sorted(set_exercises, key=lambda se: se.order):
+        c = se.exercise.category.value if se.exercise else None
+        if c and c not in seen:
+            seen.append(c)
+    return seen
 
 
 @router.get("/", response_model=List[SetSummary])
@@ -31,7 +59,10 @@ def list_sets(db: Session = Depends(get_db)):
             "description": workout_set.description,
             "created_at": workout_set.created_at,
             "updated_at": workout_set.updated_at,
-            "exercise_count": len(workout_set.set_exercises)
+            "exercise_count": len(workout_set.set_exercises),
+            "est_seconds": estimate_seconds(workout_set.set_exercises),
+            "times_done": len(workout_set.workout_log_sets),
+            "categories": _categories(workout_set.set_exercises),
         }
         result.append(set_dict)
 
@@ -58,6 +89,7 @@ def get_set(set_id: str, db: Session = Depends(get_db)):
             "sets": set_ex.sets,
             "duration_seconds": set_ex.duration_seconds,
             "rest_seconds": set_ex.rest_seconds,
+            "rest_after_seconds": set_ex.rest_after_seconds,
             "notes": set_ex.notes,
             "exercise": set_ex.exercise
         })
@@ -87,7 +119,7 @@ def create_set(set_data: SetCreate, db: Session = Depends(get_db)):
     exercise_ids = [ex.exercise_id for ex in set_data.exercises]
     if exercise_ids:
         exercises = db.query(Exercise).filter(Exercise.id.in_(exercise_ids)).all()
-        if len(exercises) != len(exercise_ids):
+        if len(exercises) != len(set(exercise_ids)):
             raise HTTPException(
                 status_code=404,
                 detail="One or more exercises not found"
@@ -148,7 +180,7 @@ def update_set(
         exercise_ids = [ex.exercise_id for ex in set_data.exercises]
         if exercise_ids:
             exercises = db.query(Exercise).filter(Exercise.id.in_(exercise_ids)).all()
-            if len(exercises) != len(exercise_ids):
+            if len(exercises) != len(set(exercise_ids)):
                 raise HTTPException(
                     status_code=404,
                     detail="One or more exercises not found"

@@ -41,7 +41,7 @@ type ButtonProps = CommonProps &
     href?: undefined;
   };
 
-type LinkButtonProps = CommonProps & { href: string };
+type LinkButtonProps = CommonProps & { href: string; "aria-label"?: string };
 
 export function buttonClasses({
   variant = "primary",
@@ -61,7 +61,7 @@ export function Button(props: ButtonProps | LinkButtonProps) {
 
   if (props.href !== undefined) {
     return (
-      <Link href={props.href} className={classes}>
+      <Link href={props.href} className={classes} aria-label={props["aria-label"]}>
         {icon && <Icon name={icon} size={iconSize} />}
         {children}
       </Link>

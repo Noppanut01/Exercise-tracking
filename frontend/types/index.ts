@@ -40,7 +40,10 @@ export interface SetExercise {
   reps?: number;
   sets?: number;
   duration_seconds?: number;
+  /** Rest between sets (reps-based). */
   rest_seconds?: number;
+  /** Rest after this exercise, before the next one. */
+  rest_after_seconds?: number;
   notes?: string;
 }
 
@@ -48,10 +51,12 @@ export interface SetExerciseCreate {
   exercise_id: string;
   order: number;
   type: ExerciseType;
-  reps?: number;
-  sets?: number;
-  duration_seconds?: number;
-  rest_seconds?: number;
+  /** null = not used by this type */
+  reps?: number | null;
+  sets?: number | null;
+  duration_seconds?: number | null;
+  rest_seconds?: number | null;
+  rest_after_seconds?: number;
   notes?: string;
 }
 
@@ -73,6 +78,11 @@ export interface WorkoutSetSummary {
   created_at: string;
   updated_at: string;
   exercise_count: number;
+  /** Estimated duration (work + rests), reps at ~3s each. */
+  est_seconds: number;
+  times_done: number;
+  /** Distinct exercise categories in set order. */
+  categories: ExerciseCategory[];
 }
 
 export interface SetCreate {

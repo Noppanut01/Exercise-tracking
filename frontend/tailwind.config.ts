@@ -90,6 +90,7 @@ const config: Config = {
         'tabbar-height': 'var(--tabbar-height)'
       },
       minWidth: {
+        'segment': '88px',       // SegmentedControl segment (components/SegmentedControl.md)
         'tap-min': 'var(--tap-min)',
         'tap-comfy': 'var(--tap-comfy)',
         'tap-session': 'var(--tap-session)',
@@ -110,7 +111,8 @@ const config: Config = {
         '3': 'var(--shadow-3)'
       },
       scale: {
-        'press': '0.97'          // .wl-btn:active
+        'press': '0.97',         // .wl-btn:active
+        'lift': '1.02'           // .wl-listrow.is-dragging
       },
       outlineWidth: {
         focus: 'var(--line-focus)'

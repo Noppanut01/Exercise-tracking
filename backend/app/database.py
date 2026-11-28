@@ -1,7 +1,7 @@
 """Database configuration and session management."""
 
 import os
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
 
@@ -36,3 +36,12 @@ def init_db():
     """Initialize database - create all tables."""
     from app.models import Exercise, Set, SetExercise, WorkoutLog, WorkoutLogSet
     Base.metadata.create_all(bind=engine)
+    _migrate()
+
+
+def _migrate():
+    """Tiny additive migrations for existing SQLite files (create_all never alters tables)."""
+    cols = {c["name"] for c in inspect(engine).get_columns("set_exercises")}
+    with engine.begin() as conn:
+        if "rest_after_seconds" not in cols:
+            conn.execute(text("ALTER TABLE set_exercises ADD COLUMN rest_after_seconds INTEGER DEFAULT 60"))
