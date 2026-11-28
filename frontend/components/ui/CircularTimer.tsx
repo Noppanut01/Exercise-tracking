@@ -9,6 +9,8 @@ type CircularTimerProps = {
   paused?: boolean;
   /** Line under the digits, e.g. "Moves on by itself". */
   nextLabel?: string;
+  /** sm = 160px ring (.wl-timer-sm), used when a how-to picture shares the screen. */
+  size?: "md" | "sm";
 };
 
 const SIZE = 280; // --timer-ring
@@ -24,7 +26,8 @@ export function formatTimer(s: number) {
 }
 
 /** The big countdown ring of a workout session. Announcements live with the consumer. */
-export function CircularTimer({ total, remaining, mode, paused = false, nextLabel }: CircularTimerProps) {
+export function CircularTimer({ total, remaining, mode, paused = false, nextLabel, size = "md" }: CircularTimerProps) {
+  const sm = size === "sm";
   const urgent = !paused && remaining <= URGENT_AT && remaining > 0;
   const fraction = total > 0 ? remaining / total : 0;
 
@@ -37,9 +40,9 @@ export function CircularTimer({ total, remaining, mode, paused = false, nextLabe
       role="timer"
       aria-live="off"
       aria-label={`${paused ? "Paused" : mode === "rest" ? "Rest" : "Work"}, ${remaining} seconds left`}
-      className="relative grid place-items-center size-timer-ring flex-none"
+      className={`relative grid place-items-center flex-none ${sm ? "size-timer-ring-sm" : "size-timer-ring"}`}
     >
-      <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`} aria-hidden className="absolute inset-0 -rotate-90">
+      <svg viewBox={`0 0 ${SIZE} ${SIZE}`} aria-hidden className="absolute inset-0 size-full -rotate-90">
         <circle cx={SIZE / 2} cy={SIZE / 2} r={R} fill="none" strokeWidth={STROKE} className="stroke-timer-track" />
         <circle
           cx={SIZE / 2}
@@ -55,8 +58,8 @@ export function CircularTimer({ total, remaining, mode, paused = false, nextLabe
       </svg>
       <div className="relative text-center">
         <div className={`text-label ${label}`}>{paused ? "Paused" : mode === "rest" ? "Rest" : "Work"}</div>
-        <div className={`text-num-timer tabular-nums ${digits}`}>{formatTimer(remaining)}</div>
-        {nextLabel && <div className="text-small text-ink-muted">{nextLabel}</div>}
+        <div className={`${sm ? "text-num-hero" : "text-num-timer"} tabular-nums ${digits}`}>{formatTimer(remaining)}</div>
+        {nextLabel && <div className={`${sm ? "text-caption" : "text-small"} text-ink-muted`}>{nextLabel}</div>}
       </div>
     </div>
   );

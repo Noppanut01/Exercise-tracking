@@ -9,8 +9,8 @@ type ExerciseImageProps = {
   srcs: string[];
   /** Describes the move, e.g. "How to do Plank". */
   alt: string;
-  /** thumb = 44px tile in lists; full = the how-to picture in a sheet. */
-  size?: "thumb" | "full";
+  /** thumb = 44px tile in lists; full = the how-to picture in a sheet; fill = fills its (sized) parent. */
+  size?: "thumb" | "full" | "fill";
   /** Thumb only: show the category icon tile when there's no picture. */
   category?: ExerciseCategory;
 };
@@ -34,7 +34,7 @@ export function ExerciseImage({ srcs, alt, size = "thumb", category }: ExerciseI
   const reduced = usePrefersReducedMotion();
   const [frame, setFrame] = useState(0);
   // Thumbs stay still (a list of moving tiles is noise); only the full picture plays.
-  const animate = size === "full" && srcs.length > 1 && !reduced;
+  const animate = size !== "thumb" && srcs.length > 1 && !reduced;
 
   useEffect(() => {
     if (!animate) return;
@@ -56,6 +56,30 @@ export function ExerciseImage({ srcs, alt, size = "thumb", category }: ExerciseI
         loading="lazy"
         className="flex-none size-tap-min rounded-md object-cover bg-surface-muted"
       />
+    );
+  }
+
+  if (size === "fill") {
+    // Frames stack absolutely, so the picture takes the parent's height and never pushes the layout.
+    const shown = reduced ? srcs.slice(0, 2) : srcs;
+    return (
+      <div role="img" aria-label={alt} className={`absolute inset-0 ${reduced && shown.length > 1 ? "grid grid-cols-2 gap-2" : ""}`}>
+        {shown.map((s, i) => (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            key={s}
+            src={s}
+            alt=""
+            aria-hidden
+            className={
+              "size-full object-contain rounded-lg " +
+              (reduced && shown.length > 1
+                ? ""
+                : `absolute inset-0 ${(animate ? frame : 0) === i ? "opacity-100" : "opacity-0"}`)
+            }
+          />
+        ))}
+      </div>
     );
   }
 

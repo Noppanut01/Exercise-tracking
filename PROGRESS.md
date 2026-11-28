@@ -16,7 +16,7 @@ Newest entries go at the top of the log. Keep "Next up" current.
 | Sets page `/sets` (list + builder) | ✅ List of SetCards, `/sets/new` and `/sets/[id]` editor (reorder by drag or keyboard, Reps/Time, steppers, notes, remove with Undo, delete set) |
 | Workout session `/sets/[id]/start` | ✅ CircularTimer / SessionButton / ProgressBar; time auto-advances, reps wait for Done and Start next set, rests auto; finish → Log to today |
 | History page `/history` (calendar + log a day) | ✅ Month calendar with streak chain, legend, month totals; day sheet to switch Workout/Rest, add/remove sets, rest note, clear a day |
-| Exercise pictures | ✅ Upload your own (photo/GIF) or pick from free-exercise-db; thumbnails in lists, "Show how" sheet and Next-card thumbnail in the session |
+| Exercise pictures | ✅ Upload your own (photo/GIF) or pick from free-exercise-db; thumbnails in lists, picture shown right away in the session (small 160px timer beside it), Next-card thumbnail |
 | Deployment | 🟡 Ready for Railway (Dockerfiles, `railway.json`, proxy, password, backup, `DEPLOY.md`). Not deployed yet: needs the owner's Railway account |
 | Automated tests | ⏳ None |
 
@@ -42,6 +42,12 @@ Newest entries go at the top of the log. Keep "Next up" current.
 - The day note on History is the rest-day note only (`rest_day_note`). Workout days have per-set notes (set from the session), shown read-only in the day sheet.
 
 ## Log
+
+### 2026-11-29 (local), session shows the picture right away
+- Owner asked for the picture to show without a tap. Removed "Show how" and its sheet. When the exercise has a picture, the session shows it inline (fills the leftover height, min 160px, frames animate) and the time-based ring switches to the small 160px CircularTimer (`size="sm"`, `.wl-timer-sm` in reference.css: digits `num-hero`). Reps keep the 96px count. No picture = the old layout.
+- `ui/ExerciseImage` got `size="fill"`; Tailwind `timer-ring-sm` (160px) for size and min-height.
+- Checked at 375×812 and 375×667 (Done and the controls stay on screen, no scroll), dark + light.
+- Gotcha: after this Tailwind change the dev server kept serving old CSS even after a restart; `rm -rf frontend/.next` fixed it.
 
 ### 2026-11-28 (local), exercise pictures
 - Owner asked for how-to pictures/animations per exercise and chose both sources.

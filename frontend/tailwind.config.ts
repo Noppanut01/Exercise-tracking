@@ -67,6 +67,7 @@ const config: Config = {
         'tap-session': 'var(--tap-session)',
         'tap-session-xl': 'var(--tap-session-xl)',
         'timer-ring': 'var(--timer-ring)',
+        'timer-ring-sm': '160px',  // .wl-timer-sm
         'tabbar-height': 'var(--tabbar-height)',
         // Component sizes taken from design-system/reference.css (not tokens)
         'appbar': '56px',        // .wl-appbar min-height
@@ -85,6 +86,7 @@ const config: Config = {
       },
       minHeight: {
         'textarea': '104px',     // .wl-textarea
+        'timer-ring-sm': '160px', // .wl-timer-sm
         'tap-min': 'var(--tap-min)',
         'tap-comfy': 'var(--tap-comfy)',
         'tap-session': 'var(--tap-session)',

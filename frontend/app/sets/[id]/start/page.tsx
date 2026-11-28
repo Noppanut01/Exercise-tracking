@@ -5,8 +5,7 @@ import { useRouter } from "next/navigation";
 import api from "@/lib/api";
 import { localISODate } from "@/lib/dates";
 import { buildSteps, workTarget, type Step, type WorkStep } from "@/lib/session";
-import type { Exercise, WorkoutLog, WorkoutSet, WorkoutStats } from "@/types";
-import { BottomSheet } from "@/components/ui/BottomSheet";
+import type { WorkoutLog, WorkoutSet, WorkoutStats } from "@/types";
 import { Button } from "@/components/ui/Button";
 import { CATEGORY_META } from "@/components/ui/CategoryChip";
 import { CircularTimer } from "@/components/ui/CircularTimer";
@@ -97,8 +96,6 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
   const [finished, setFinished] = useState(false);
   const [announce, setAnnounce] = useState("");
   const [quitOpen, setQuitOpen] = useState(false);
-  /** The exercise whose how-to picture is open. */
-  const [howTo, setHowTo] = useState<Exercise | null>(null);
   const pausedBeforeQuit = useRef(false);
   const startedAt = useRef(Date.now());
   const [elapsedMin, setElapsedMin] = useState(0);
@@ -372,14 +369,16 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
         </>
       ) : step.exercise.type === "time" ? (
         <>
-          <ExerciseHeading step={step} subtitle={`Time · ${step.exercise.duration_seconds ?? 0}s`} onShowHow={setHowTo} />
-          <div className="flex-1 grid place-items-center">
+          <ExerciseHeading step={step} subtitle={`Time · ${step.exercise.duration_seconds ?? 0}s`} />
+          {hasPicture(step) && <HowToPicture step={step} />}
+          <div className={hasPicture(step) ? "grid place-items-center" : "flex-1 grid place-items-center"}>
             {clock && (
               <CircularTimer
                 total={clock.total}
                 remaining={clock.left}
                 mode="work"
                 paused={paused}
+                size={hasPicture(step) ? "sm" : "md"}
                 nextLabel={paused ? "Tap resume to go on" : "Moves on by itself"}
               />
             )}
@@ -397,7 +396,6 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
         <>
           <ExerciseHeading
             step={step}
-            onShowHow={setHowTo}
             subtitle={
               waiting
                 ? "Rest finished"
@@ -406,7 +404,8 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
                   : "Reps"
             }
           />
-          <div className="flex-1 grid place-items-center">
+          {hasPicture(step) && <HowToPicture step={step} />}
+          <div className={hasPicture(step) ? "grid place-items-center" : "flex-1 grid place-items-center"}>
             <div className="text-center">
               <b className="block text-num-timer tabular-nums">{step.exercise.reps ?? 0}</b>
               <span className="text-title text-ink-muted">
@@ -426,15 +425,6 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
         </>
       )}
 
-      <BottomSheet session open={howTo !== null} onClose={() => setHowTo(null)} title={howTo?.name ?? ""}>
-        {howTo && (
-          <div className="flex flex-col gap-3 pb-2">
-            <ExerciseImage size="full" srcs={howTo.images.map(api.mediaUrl.bind(api))} alt={`How to do ${howTo.name}`} />
-            {howTo.description && <p className="text-body text-ink-muted">{howTo.description}</p>}
-          </div>
-        )}
-      </BottomSheet>
-
       <ConfirmDialog
         open={quitOpen}
         session
@@ -449,27 +439,25 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
   );
 }
 
-function ExerciseHeading({
-  step,
-  subtitle,
-  onShowHow,
-}: {
-  step: WorkStep;
-  subtitle: string;
-  /** Shown only when the exercise has a how-to picture. */
-  onShowHow: (exercise: Exercise) => void;
-}) {
+const hasPicture = (step: WorkStep) => step.exercise.exercise.images.length > 0;
+
+/** The how-to picture, shown right away. It takes the space left over (at least 160px) and never pushes the controls. */
+function HowToPicture({ step }: { step: WorkStep }) {
   const ex = step.exercise.exercise;
   return (
-    <div className="flex flex-col items-center text-center">
+    <div className="relative flex-1 min-h-timer-ring-sm rounded-lg bg-surface-muted overflow-hidden">
+      <ExerciseImage size="fill" srcs={ex.images.map(api.mediaUrl.bind(api))} alt={`How to do ${ex.name}`} />
+    </div>
+  );
+}
+
+function ExerciseHeading({ step, subtitle }: { step: WorkStep; subtitle: string }) {
+  const ex = step.exercise.exercise;
+  return (
+    <div className="text-center">
       <h1 className="text-title-lg">{ex.name}</h1>
       <p className="text-ink-muted tabular-nums">{subtitle}</p>
       {step.exercise.notes && <p className="mt-1 text-small text-ink-muted">{step.exercise.notes}</p>}
-      {ex.images.length > 0 && (
-        <Button variant="secondary" size="lg" className="mt-3" onClick={() => onShowHow(ex)}>
-          Show how
-        </Button>
-      )}
     </div>
   );
 }
