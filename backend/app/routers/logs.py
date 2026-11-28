@@ -6,6 +6,7 @@ from sqlalchemy import func, extract
 from typing import List
 from datetime import date, datetime, timedelta
 
+from app.clock import today as app_today
 from app.database import get_db
 from app.models import WorkoutLog, WorkoutLogSet, Set
 from app.schemas import (
@@ -231,7 +232,7 @@ def get_stats(db: Session = Depends(get_db)):
     workout_logs = [log for log in all_logs if is_workout_day(log)]
 
     total_workouts = len(workout_logs)
-    current_streak, longest_streak = calculate_streaks(all_logs, date.today())
+    current_streak, longest_streak = calculate_streaks(all_logs, app_today())
 
     # Total exercises and sets
     total_exercises = db.query(func.count(WorkoutLogSet.id)).scalar() or 0
@@ -246,7 +247,7 @@ def get_stats(db: Session = Depends(get_db)):
     most_used_sets = [{"set_name": name, "count": count} for name, count in most_used]
 
     # Workouts this month
-    today = date.today()
+    today = app_today()
     first_of_month = date(today.year, today.month, 1)
     workouts_this_month = db.query(func.count(WorkoutLog.id)).filter(
         WorkoutLog.date >= first_of_month,

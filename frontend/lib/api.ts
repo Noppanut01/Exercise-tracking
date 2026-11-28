@@ -17,7 +17,9 @@ import type {
   ExerciseCategory
 } from "@/types";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+// Same-origin proxy (app/api/[...path]/route.ts) by default. Set NEXT_PUBLIC_API_URL
+// only to call a backend directly (it then needs CORS for this origin).
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "/api";
 
 class APIClient {
   private baseURL: string;

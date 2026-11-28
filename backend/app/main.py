@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.database import init_db
-from app.routers import exercises, sets, logs
+from app.routers import exercises, sets, logs, backup
 
 # Initialize database
 init_db()
@@ -17,26 +17,16 @@ app = FastAPI(
     version="2.0.0"
 )
 
-# CORS middleware
-allowed_origins = [
-    "http://localhost:3000",
-    "http://localhost:3001",
-]
-
-# Add Railway frontend domain if set
-railway_frontend = os.getenv("FRONTEND_URL")
-if railway_frontend:
-    allowed_origins.append(railway_frontend)
-
-# Allow all Railway domains in production
-if os.getenv("RAILWAY_ENVIRONMENT"):
-    allowed_origins.append("https://*.up.railway.app")
+# CORS: only needed when the browser calls the API directly (local dev).
+# In production the frontend proxies /api/* to this service over a private
+# network, so the browser never talks to it.
+allowed_origins = ["http://localhost:3000", "http://localhost:3001"]
+if os.getenv("FRONTEND_URL"):
+    allowed_origins.append(os.getenv("FRONTEND_URL"))
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins,
-    allow_origin_regex=r"https://.*\.up\.railway\.app",
-    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -45,6 +35,7 @@ app.add_middleware(
 app.include_router(exercises.router)
 app.include_router(sets.router)
 app.include_router(logs.router)
+app.include_router(backup.router)
 
 
 @app.get("/")

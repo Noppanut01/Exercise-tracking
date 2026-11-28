@@ -16,11 +16,12 @@ Newest entries go at the top of the log. Keep "Next up" current.
 | Sets page `/sets` (list + builder) | ✅ List of SetCards, `/sets/new` and `/sets/[id]` editor (reorder by drag or keyboard, Reps/Time, steppers, notes, remove with Undo, delete set) |
 | Workout session `/sets/[id]/start` | ✅ CircularTimer / SessionButton / ProgressBar; time auto-advances, reps wait for Done and Start next set, rests auto; finish → Log to today |
 | History page `/history` (calendar + log a day) | ✅ Month calendar with streak chain, legend, month totals; day sheet to switch Workout/Rest, add/remove sets, rest note, clear a day |
-| Deployment | ⏳ None. The old Railway configs were deleted in the rebuild |
+| Deployment | 🟡 Ready for Railway (Dockerfiles, `railway.json`, proxy, password, backup, `DEPLOY.md`). Not deployed yet: needs the owner's Railway account |
 | Automated tests | ⏳ None |
 
 ## Next up (in order)
-1. Deployment (Railway or similar; needs a persistent volume for `data/workout.db`).
+1. **Deploy on Railway** (owner): follow `DEPLOY.md`. Decide the branch first: `main` still has the old app, so merge this branch or point the services at it.
+2. After the first deploy: check the password prompt on the phone, log a day, download `/api/backup`.
 
 ## Known issues / tech debt
 - `GET /logs/stats/summary`: `total_exercises` actually counts completed-set log entries (misnamed). `workouts_this_week`/`workouts_this_month` count any non-rest log, even one with no sets, so they're inconsistent with `total_workouts`.
@@ -30,14 +31,23 @@ Newest entries go at the top of the log. Keep "Next up" current.
 - Re-logging today with `PUT` resets `completed_at` of the earlier entries (the whole list is replaced).
 - Theme follows the system only; there's no in-app light/dark override yet (README asks for one).
 - BottomSheet has no swipe-down-to-close yet (scrim tap, Escape and Close work).
-- Exercise routes are defined at `/exercises/`, the client calls `/exercises`, so every call goes through a 307 redirect. Works (incl. POST/PUT), but could be tidied.
+- Exercise/set/log list routes are defined with a trailing slash (`/exercises/`), the client calls `/exercises`, so those calls get a 307 that the `/api` proxy follows server-side. Works (incl. POST), but could be tidied.
 - Deleting a set also deletes its `WorkoutLogSet` rows (cascade), so past days can lose their sets and the streak can change. The confirm dialog says so.
 - `rest_seconds` column default (60) still fills in when a Time exercise sends null. Harmless: nothing reads it for Time.
-- No root `README.md` or `frontend/README.md`.
+- No root `README.md` or `frontend/README.md` (deploy steps are in `DEPLOY.md`).
+- No restore button for backups; restoring means replacing `/data/workout.db` on the volume.
+- Docker images weren't built locally (Docker wasn't running). The standalone Next build and the proxy/password were tested; the first Railway build is the real check of the Dockerfiles.
 - History loads every log (`GET /logs?limit=5000`) to compute "streak day N" per day. Fine for one user; page it by month if it ever gets slow.
 - The day note on History is the rest-day note only (`rest_day_note`). Workout days have per-set notes (set from the session), shown read-only in the day sheet.
 
 ## Log
+
+### 2026-11-28 (local), deployment prep (Railway)
+- Owner chose Railway + one password.
+- Backend: `app/clock.py` (`APP_TZ`, default Asia/Bangkok) replaces `date.today()` in streaks/stats, so a UTC server agrees with the phone's date. `GET /backup` returns a SQLite snapshot (backup API). CORS trimmed to localhost + `FRONTEND_URL` (old Railway wildcard removed). `tzdata` added.
+- Frontend: API client now calls same-origin `/api/...`; `app/api/[...path]/route.ts` proxies to `BACKEND_URL` at runtime (strips the Authorization header, 502 with a calm message if the backend is down). `middleware.ts` asks for `APP_PASSWORD` (Basic Auth) when set. `/healthz` is public. `next.config.ts`: `output: "standalone"`.
+- `backend/Dockerfile` (+ volume `/data`, listens on `::`), `frontend/Dockerfile` (repo-root context because of `design-system/`), `.dockerignore`s, `backend/railway.json`, `frontend/railway.json`, `DEPLOY.md`.
+- Tested with the standalone build: 401 without/with a wrong password, 200 with it, `/healthz` public, fonts served, GET/POST(307)/DELETE/404 pass through the proxy, backup download, 502 when the backend is down, and the app in the browser through `/api`.
 
 ### 2026-11-28 (local), history
 - `/history` (`app/history/page.tsx`): Monday-first month grid of CalendarDays, prev/next month (next is disabled on the current month), streak chain between kept days (breaks at missed days and week edges, runs into an open today), legend, "This month" and "Rest days" tiles, StreakBadge in the app bar. Accessible names read like "Wednesday 25 November, rest day, streak day 4".

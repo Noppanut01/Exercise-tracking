@@ -31,8 +31,11 @@ The full product spec is in `CONTEXT.md`. The design system lives in `design-sys
   - `app/schemas.py`: Pydantic v2 schemas
   - `app/routers/`: `exercises.py`, `sets.py`, `logs.py` (logs also has `GET /logs/stats/summary`)
   - The DB file is `$DATABASE_DIR/workout.db`. The default `../data` resolves to `<repo>/data/workout.db` when run from `backend/`. It's gitignored.
+  - "Today" (streaks, stats) comes from `app/clock.py` (`APP_TZ`, default `Asia/Bangkok`). Never use `date.today()`: servers run on UTC.
+  - `GET /backup` downloads a SQLite snapshot.
 - `frontend/`: Next.js 15 (App Router) + React 19 + TypeScript + Tailwind 3
-  - `lib/api.ts`: typed API client (`NEXT_PUBLIC_API_URL`, default `http://localhost:8000`)
+  - `lib/api.ts`: typed API client. It calls `/api/...` on the same origin; `app/api/[...path]/route.ts` proxies that to `BACKEND_URL` (default `http://localhost:8000`).
+  - `middleware.ts`: one password (Basic Auth) when `APP_PASSWORD` is set; off in local dev. `/healthz` stays public.
   - `types/index.ts` mirrors the backend schemas. Keep both in sync when changing the API.
   - `components/ui/`: design-system primitives (one per file). `components/ui/icons.ts` is generated from `design-system/icons/` by `node scripts/gen-icons.mjs` (run from `frontend/`).
   - `public/fonts/`: copies of `design-system/fonts/` (tokens.css loads them from `/fonts/`).
@@ -95,6 +98,9 @@ If anything here conflicts with your defaults or with an older pattern in the co
 
 ### Off-limits
 Do not read or edit `.env*`, `appsettings*.json`, `web.config` or any config containing secrets. Ask the owner if you need a value from them.
+
+## Deploy
+Railway, two services plus a volume. Steps, env vars and backup are in `DEPLOY.md`.
 
 ## Run locally
 ```bash
