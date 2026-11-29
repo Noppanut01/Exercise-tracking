@@ -103,7 +103,16 @@ EOF
 start_agents() {
   for label in "$LABEL_BACKEND" "$LABEL_FRONTEND"; do
     launchctl bootout "$DOMAIN/$label" 2>/dev/null || true
-    launchctl bootstrap "$DOMAIN" "$AGENTS/$label.plist"
+    # bootout returns before the job is gone; bootstrapping too early fails with "5: Input/output error".
+    for _ in $(seq 1 20); do
+      launchctl print "$DOMAIN/$label" >/dev/null 2>&1 || break
+      sleep 0.5
+    done
+    for attempt in 1 2 3; do
+      launchctl bootstrap "$DOMAIN" "$AGENTS/$label.plist" 2>/dev/null && break
+      [ "$attempt" = 3 ] && { echo "Couldn't start $label. Try: $0 update" >&2; return 1; }
+      sleep 1
+    done
   done
 }
 

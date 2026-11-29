@@ -47,6 +47,7 @@ Newest entries go at the top of the log. Keep "Next up" current.
 ### 2026-11-29 (local), fix: dashboard failed over Tailscale
 - Over the `*.ts.net` URL the dashboard showed "Couldn't load your dashboard". Cause: Tailscale serve adds `X-Forwarded-Proto: https`; the `/api` proxy passed it to uvicorn, which (proxy headers on) built the `/logs` → `/logs/` trailing-slash redirect as `https://127.0.0.1:8100/...`. The proxy followed it with TLS to a plain-http server ("Invalid HTTP request received") → 502. Stats worked because that route has no redirect.
 - Fix: `app/api/[...path]/route.ts` drops `Forwarded`/`X-Forwarded-*`/`X-Real-IP` before calling the private backend. Checked with the header on the dev server (200 for the redirected GET and POST paths), then shipped with `workout-logger.sh update`.
+- `workout-logger.sh update` failed once with `Bootstrap failed: 5: Input/output error` (launchd still tearing the old job down), leaving the backend unloaded. `start_agents` now waits until the job is gone and retries bootstrap. Re-ran update: both services up; over the ts.net URL all 11 static files and the dashboard/sets/exercises APIs return 200.
 
 ### 2026-11-29 (local), Tailscale serve on
 - Owner installed Tailscale on the Mac and enabled MagicDNS, HTTPS certificates and Serve. `tailscale serve --bg 3100` → the Mac's `*.ts.net` HTTPS name proxies to 127.0.0.1:3100 (tailnet only). Checked over HTTPS: `/healthz`, `/api/health`, stats and the home page all 200; Let's Encrypt cert (first request ~25s while it's issued, then ~0.1s).
