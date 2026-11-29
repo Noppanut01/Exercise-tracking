@@ -1,6 +1,7 @@
 "use client";
 
-export type TimerMode = "work" | "rest";
+/** ready = the short get-ready before a time-based exercise. */
+export type TimerMode = "work" | "rest" | "ready";
 
 type CircularTimerProps = {
   total: number;
@@ -18,6 +19,7 @@ const STROKE = 14;
 const R = (SIZE - STROKE) / 2;
 const C = 2 * Math.PI * R;
 const URGENT_AT = 10;
+const MODE_LABEL: Record<TimerMode, string> = { work: "Work", rest: "Rest", ready: "Get ready" };
 
 /** `m:ss` from 60s and up, plain seconds below. */
 export function formatTimer(s: number) {
@@ -28,7 +30,8 @@ export function formatTimer(s: number) {
 /** The big countdown ring of a workout session. Announcements live with the consumer. */
 export function CircularTimer({ total, remaining, mode, paused = false, nextLabel, size = "md" }: CircularTimerProps) {
   const sm = size === "sm";
-  const urgent = !paused && remaining <= URGENT_AT && remaining > 0;
+  // timer-urgent is for the last 10s of a real countdown only, never the get-ready.
+  const urgent = mode !== "ready" && !paused && remaining <= URGENT_AT && remaining > 0;
   const fraction = total > 0 ? remaining / total : 0;
 
   const arc = paused ? "stroke-ink-subtle" : urgent ? "stroke-timer-urgent" : mode === "rest" ? "stroke-timer-rest" : "stroke-timer-work";
@@ -39,7 +42,7 @@ export function CircularTimer({ total, remaining, mode, paused = false, nextLabe
     <div
       role="timer"
       aria-live="off"
-      aria-label={`${paused ? "Paused" : mode === "rest" ? "Rest" : "Work"}, ${remaining} seconds left`}
+      aria-label={`${paused ? "Paused" : MODE_LABEL[mode]}, ${remaining} seconds left`}
       className={`relative grid place-items-center flex-none ${sm ? "size-timer-ring-sm" : "size-timer-ring"}`}
     >
       <svg viewBox={`0 0 ${SIZE} ${SIZE}`} aria-hidden className="absolute inset-0 size-full -rotate-90">
@@ -57,7 +60,7 @@ export function CircularTimer({ total, remaining, mode, paused = false, nextLabe
         />
       </svg>
       <div className="relative text-center">
-        <div className={`text-label ${label}`}>{paused ? "Paused" : mode === "rest" ? "Rest" : "Work"}</div>
+        <div className={`text-label ${label}`}>{paused ? "Paused" : MODE_LABEL[mode]}</div>
         <div className={`${sm ? "text-num-hero" : "text-num-timer"} tabular-nums ${digits}`}>{formatTimer(remaining)}</div>
         {nextLabel && <div className={`${sm ? "text-caption" : "text-small"} text-ink-muted`}>{nextLabel}</div>}
       </div>

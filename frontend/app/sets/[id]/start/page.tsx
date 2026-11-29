@@ -22,8 +22,23 @@ import { Skeleton, useShowSkeleton } from "@/components/ui/Skeleton";
 import { StreakBadge } from "@/components/ui/StreakBadge";
 import { Textarea } from "@/components/ui/Textarea";
 
-/** A running countdown: `endAt` while counting, `left` frozen while paused. */
-type Clock = { total: number; left: number; endAt: number | null };
+/**
+ * A running countdown: `endAt` while counting, `left` frozen while paused.
+ * `ready` = the 3-second get-ready before a time-based exercise; when it ends the exercise's own
+ * countdown (`workSeconds`) starts by itself.
+ */
+type Clock = { total: number; left: number; endAt: number | null; ready?: boolean; workSeconds?: number };
+
+/** Get-ready seconds before every time-based exercise (owner, 2026-11-29). */
+const GET_READY = 3;
+
+const readyClock = (workSeconds: number): Clock => ({
+  total: GET_READY,
+  left: GET_READY,
+  endAt: Date.now() + GET_READY * 1000,
+  ready: true,
+  workSeconds,
+});
 
 const URGENT_AT = 10;
 
@@ -147,9 +162,9 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
         setWaiting(false);
         setClock({ total: step.seconds, left: step.seconds, endAt: Date.now() + step.seconds * 1000 });
       } else if (step.exercise.type === "time") {
-        const d = step.exercise.duration_seconds ?? 0;
         setWaiting(false);
-        setClock({ total: d, left: d, endAt: Date.now() + d * 1000 });
+        setClock(readyClock(step.exercise.duration_seconds ?? 0));
+        setAnnounce(`Get ready: ${step.exercise.exercise.name}`);
       } else {
         setClock(null);
         setWaiting(prev?.kind === "rest");
@@ -171,7 +186,7 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
     const t = window.setInterval(() => {
       const left = Math.max(0, Math.ceil((clock.endAt! - Date.now()) / 1000));
       if (left !== clock.left) {
-        if (left === URGENT_AT) setAnnounce("10 seconds left");
+        if (left === URGENT_AT && !clock.ready) setAnnounce("10 seconds left");
         setClock({ ...clock, left });
       }
     }, 200);
@@ -182,6 +197,13 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
   useEffect(() => {
     if (!clock || clock.left > 0 || clock.endAt === null) return;
     beep();
+    if (clock.ready) {
+      // Get-ready is over: the exercise countdown starts by itself.
+      const d = clock.workSeconds ?? 0;
+      setClock({ total: d, left: d, endAt: Date.now() + d * 1000 });
+      setAnnounce("Go");
+      return;
+    }
     const step = steps[idx];
     setAnnounce(step?.kind === "rest" ? "Rest is over" : "Time's up");
     next();
@@ -190,6 +212,13 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
   const paused = clock !== null && clock.endAt === null;
   const pause = () => clock && clock.endAt !== null && setClock({ ...clock, endAt: null });
   const resume = () => clock && clock.endAt === null && setClock({ ...clock, endAt: Date.now() + clock.left * 1000 });
+  /** Time-based work only: start this exercise over, get-ready included (also un-pauses). */
+  const restart = () => {
+    const step = steps[idx];
+    if (step?.kind !== "work" || step.exercise.type !== "time") return;
+    setClock(readyClock(step.exercise.duration_seconds ?? 0));
+    setAnnounce("Starting over. Get ready");
+  };
 
   const openQuit = () => {
     pausedBeforeQuit.current = paused;
@@ -398,15 +427,20 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
               <CircularTimer
                 total={clock.total}
                 remaining={clock.left}
-                mode="work"
+                mode={clock.ready ? "ready" : "work"}
                 paused={paused}
                 size={short || (!sideBySide && hasPicture(step)) ? "sm" : "md"}
-                nextLabel={paused ? "Tap resume to go on" : "Moves on by itself"}
+                nextLabel={paused ? "Tap resume to go on" : clock.ready ? "Starts in a moment" : "Moves on by itself"}
               />
             )
           }
           actions={
-            <div className={`flex items-center justify-center gap-4 ${sideBySide && short ? "flex-col" : sideBySide ? "" : "pb-4"}`}>
+            <div
+              className={
+                sideBySide && short ? "grid grid-cols-2 gap-4" : `flex items-center justify-center gap-4 ${sideBySide ? "" : "pb-4"}`
+              }
+            >
+              <IconButton icon="retry" variant="outline" session aria-label="Restart exercise" onClick={restart} />
               {paused ? (
                 <IconButton icon="play" variant="outline" session aria-label="Resume" onClick={resume} />
               ) : (

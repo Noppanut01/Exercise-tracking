@@ -18,7 +18,7 @@ The full product spec is in `CONTEXT.md`. The design system lives in `design-sys
 ## Product rules (decided by the owner — don't change without asking)
 - **Streak = lenient mode**: a workout day (a completed set **or a hand-logged activity**, owner 2026-11-29) adds +1, a logged rest day keeps the streak but doesn't add to it, and a day with no log (or a non-rest log with nothing in it) breaks it. An unlogged *today* doesn't break the streak. Implemented in `calculate_streaks()` in `backend/app/routers/logs.py`.
 - **Workout session timer behavior**:
-  - Time-based exercise: the countdown starts **automatically** and moves on by itself when done.
+  - Time-based exercise: a 3-second **Get ready** countdown first (owner, 2026-11-29), then the countdown starts **automatically** and moves on by itself when done. A **Restart** button starts that exercise over (get-ready included).
   - Reps-based exercise: the user taps **Done** after each set. Rest then counts down automatically, and the user taps to **start the next set**. Never auto-advance a reps exercise.
   - Rest periods always count down automatically.
 - No auth, single user, SQLite.

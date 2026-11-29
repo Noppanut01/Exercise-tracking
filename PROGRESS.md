@@ -44,6 +44,12 @@ Newest entries go at the top of the log. Keep "Next up" current.
 
 ## Log
 
+### 2026-11-29 (local), session: 3s get-ready + Restart
+- Owner asked for a short countdown before starting and a way to start over. Every time-based exercise now opens with a 3-second "Get ready" (`GET_READY` in the session page; `Clock.ready` + `workSeconds`), then its own countdown starts by itself with a beep and a polite "Go". Reps exercises are unchanged (still wait for Done / Start next set).
+- New 64px **Restart** IconButton (`retry` icon) before Pause and Skip on time-based exercises: back to the get-ready, and it un-pauses. In the short landscape layout the three controls sit in a 2-column grid beside the ring.
+- CircularTimer: `mode="ready"` labelled "Get ready", work colour, never `timer-urgent` (that stays for the last 10s of a real countdown). New pattern for the owner to veto if wanted.
+- Checked on 375×812 (light) and 812×375 (dark): 3→2→1 then Work 30, Restart mid-countdown and from paused, get-ready after a rest, landscape fits without scrolling.
+
 ### 2026-11-29 (local), fix: dashboard failed over Tailscale
 - Over the `*.ts.net` URL the dashboard showed "Couldn't load your dashboard". Cause: Tailscale serve adds `X-Forwarded-Proto: https`; the `/api` proxy passed it to uvicorn, which (proxy headers on) built the `/logs` → `/logs/` trailing-slash redirect as `https://127.0.0.1:8100/...`. The proxy followed it with TLS to a plain-http server ("Invalid HTTP request received") → 502. Stats worked because that route has no redirect.
 - Fix: `app/api/[...path]/route.ts` drops `Forwarded`/`X-Forwarded-*`/`X-Real-IP` before calling the private backend. Checked with the header on the dev server (200 for the redirected GET and POST paths), then shipped with `workout-logger.sh update`.
