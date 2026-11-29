@@ -9,6 +9,9 @@ import type { NextRequest } from "next/server";
 export const dynamic = "force-dynamic";
 
 const HOP_BY_HOP = ["connection", "keep-alive", "transfer-encoding", "host", "authorization", "content-length"];
+// The backend is a private hop. Forwarded headers from an outer proxy (Tailscale serve, Railway)
+// would make uvicorn build redirects like https://127.0.0.1:8100/... that the plain-http backend can't answer.
+const FORWARDED = ["forwarded", "x-forwarded-for", "x-forwarded-proto", "x-forwarded-host", "x-forwarded-port", "x-real-ip"];
 
 async function proxy(req: NextRequest, { params }: { params: Promise<{ path: string[] }> }) {
   const { path } = await params;
@@ -16,7 +19,7 @@ async function proxy(req: NextRequest, { params }: { params: Promise<{ path: str
   const target = `${base}/${path.map(encodeURIComponent).join("/")}${req.nextUrl.search}`;
 
   const headers = new Headers(req.headers);
-  for (const h of HOP_BY_HOP) headers.delete(h);
+  for (const h of [...HOP_BY_HOP, ...FORWARDED]) headers.delete(h);
 
   const body = req.method === "GET" || req.method === "HEAD" ? undefined : await req.arrayBuffer();
 
