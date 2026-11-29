@@ -44,6 +44,11 @@ Newest entries go at the top of the log. Keep "Next up" current.
 
 ## Log
 
+### 2026-11-29 (local), warm-up / cool-down and new workout sets (content)
+- `scripts/seed_workouts.py <api>` (idempotent): adds bodyweight exercises with Thai cues and free-exercise-db pictures, a 6-move dynamic **warm-up** (~3 min: march, arm circles, hip circles, torso twist, toe touches, inchworm) and a 6-stretch static **cool-down** (~5.5 min, 30 s per side: hamstring, quad, hip flexor, glute, shoulder, child's pose).
+- "7 นาทีทุกวัน" now = warm-up + the original 8 moves + cool-down (~16 min). New sets, each wrapped in the same warm-up/cool-down: "ลดพุง HIIT (คาร์ดิโอ + แกนกลาง)" (3 rounds × 5 moves, 30 s on / 15 s off, ~22 min; the description says spot reduction isn't a thing), "หน้าท้อง แกนกลางลำตัว" (~26 min), "Full body กล้ามเนื้อมัดใหญ่" (~31 min), "ขาและก้น (กล้ามเนื้อมัดใหญ่)" (~30 min). Reps rows use 3 sets with 30–45 s rest; estimates count 3 s per rep.
+- Run on the live app (`~/WorkoutLogger/data`, backed up first as `workout.db.before-seed-*`) and on dev. No pictures in the library for March in place, High knees, Calf raises, Wall sit, Jumping jacks (upload your own).
+
 ### 2026-11-29 (local), session: 3s get-ready + Restart
 - Owner asked for a short countdown before starting and a way to start over. Every time-based exercise now opens with a 3-second "Get ready" (`GET_READY` in the session page; `Clock.ready` + `workSeconds`), then its own countdown starts by itself with a beep and a polite "Go". Reps exercises are unchanged (still wait for Done / Start next set).
 - New 64px **Restart** IconButton (`retry` icon) before Pause and Skip on time-based exercises: back to the get-ready, and it un-pauses. In the short landscape layout the three controls sit in a 2-column grid beside the ring.
