@@ -8,7 +8,7 @@ A single-user web app to:
 2. Build **sets/routines** from exercises. Each exercise in a set is either:
    - **reps**: `reps` × `sets`, with `rest_seconds` between sets
    - **time**: `duration_seconds`
-   - Plus `rest_seconds` (rest before the next exercise) and optional `notes`.
+   - Plus `rest_after_seconds` (rest before the next exercise) and optional `notes`.
 3. **Log each day** as a workout day (one or more completed sets, or an **activity** logged by hand: a run, a badminton game, with time, optional distance and a note) or a **planned rest day**.
 4. Track **streaks** and stats.
 5. Run a set in a **workout session** with a built-in timer (see the timer rules below).
@@ -21,26 +21,22 @@ The full product spec is in `CONTEXT.md`. The design system lives in `design-sys
   - Time-based exercise: a 3-second **Get ready** countdown first (owner, 2026-11-29), then the countdown starts **automatically** and moves on by itself when done. A **Restart** button starts that exercise over (get-ready included).
   - Reps-based exercise: the user taps **Done** after each set. Rest then counts down automatically, and the user taps to **start the next set**. Never auto-advance a reps exercise.
   - Rest periods always count down automatically.
-- No auth, single user, SQLite.
+- Single user. One password sign-in (owner, 2026-12-08), Postgres on Netlify.
 - The owner communicates in Thai. Reply in Thai unless asked otherwise.
 
 ## Stack and layout
-- `backend/`: FastAPI + SQLAlchemy 2 + SQLite (Python 3.11+)
-  - `app/main.py` creates the app, CORS, and runs `init_db()` (auto-creates tables)
-  - `app/models.py`: Exercise, Set, SetExercise, WorkoutLog, WorkoutLogSet, Activity (hand-logged: `POST/DELETE /logs/{date}/activities`; copies the exercise name; making a day a rest day clears them)
-  - `app/schemas.py`: Pydantic v2 schemas
-  - `app/routers/`: `exercises.py`, `sets.py`, `logs.py` (logs also has `GET /logs/stats/summary`)
-  - The DB file is `$DATABASE_DIR/workout.db`. The default `../data` resolves to `<repo>/data/workout.db` when run from `backend/`. It's gitignored.
-  - "Today" (streaks, stats) comes from `app/clock.py` (`APP_TZ`, default `Asia/Bangkok`). Never use `date.today()`: servers run on UTC.
-  - `GET /backup` downloads a zip: SQLite snapshot + `media/`.
-  - Exercise pictures (`app/media.py`, `app/routers/media.py`): files in `$DATABASE_DIR/media` (same volume as the DB), listed in `Exercise.image_files` (JSON). Sources: your upload (magic-byte checked, ≤8 MB) or a copy of a free-exercise-db entry (`GET /library/search`, `POST /exercises/{id}/image/library`). Two or more frames play as an animation in `ui/ExerciseImage`.
-- `frontend/`: Next.js 15 (App Router) + React 19 + TypeScript + Tailwind 3
-  - `lib/api.ts`: typed API client. It calls `/api/...` on the same origin; `app/api/[...path]/route.ts` proxies that to `BACKEND_URL` (default `http://localhost:8000`).
-  - `middleware.ts`: one password (Basic Auth) when `APP_PASSWORD` is set; off in local dev. `/healthz` stays public.
-  - `types/index.ts` mirrors the backend schemas. Keep both in sync when changing the API.
-  - `components/ui/`: design-system primitives (one per file). `components/ui/icons.ts` is generated from `design-system/icons/` by `node scripts/gen-icons.mjs` (run from `frontend/`).
-  - `public/fonts/`: copies of `design-system/fonts/` (tokens.css loads them from `/fonts/`).
-  - Workout session: `app/sets/[id]/start/page.tsx` + `lib/session.ts` (flattens a set into work/rest steps). Timer UI is `ui/CircularTimer`.
+One Next.js app on **Netlify** (since 2026-12-08; the old FastAPI/SQLite backend and the Mac/Tailscale/Railway setups are gone). Everything is in `frontend/`.
+- `frontend/app/**`: pages. `frontend/app/api/**/route.ts`: the API (Netlify Functions), same paths and JSON shapes as the old FastAPI app (`/api/exercises`, `/api/sets`, `/api/logs`, `/api/logs/{date}/activities`, `/api/logs/stats/summary`, `/api/library/search`, `/api/media/{name}`, `/api/backup`, `/api/auth/*`, `/api/health`). Errors are `{"detail": "..."}`.
+- `frontend/lib/server/`: server-only data layer.
+  - `db.ts`: Netlify Database (Postgres) through a `pg.Pool` on `getConnectionString()`; `q`/`one`/`tx` helpers with `$1` params.
+  - `exercises.ts`, `sets.ts`, `logs.ts` (streaks + stats: `calculateStreaks`), `media.ts` (Netlify Blobs store `media`, region `ap-southeast-1` on every call), `library.ts` (free-exercise-db), `backup.ts` (JSON export, restore into an empty app only), `clock.ts` ("today" in `APP_TZ`, default Asia/Bangkok; never use the server's date), `http.ts` (route wrapper + validators).
+- Schema: SQL migrations in `frontend/netlify/database/migrations/` (applied by Netlify on deploy; locally `netlify database migrations apply`). Never edit an applied migration; add a new one.
+- Sign-in: `frontend/lib/auth.ts` + `frontend/middleware.ts`. One password in `APP_PASSWORD`; a signed 30-day `wl_session` cookie (HMAC keyed from the password). No `APP_PASSWORD` = sign-in off (local dev). `/login` page, sign out on `/data` (Your data).
+- `lib/api.ts`: typed client for `/api` (redirects to `/login` on 401). `types/index.ts` is the API contract; keep server code and types in sync.
+- `components/ui/`: design-system primitives (one per file). `components/ui/icons.ts` is generated from `design-system/icons/` by `node scripts/gen-icons.mjs` (run from `frontend/`).
+- `public/fonts/`: copies of `design-system/fonts/` (tokens.css loads them from `/fonts/`).
+- Workout session: `app/sets/[id]/start/page.tsx` + `lib/session.ts` (flattens a set into work/rest steps). Timer UI is `ui/CircularTimer`.
+- `scripts/export_sqlite_backup.py`: old SQLite data → backup JSON. `scripts/seed_workouts.py`: warm-up/cool-down and workout sets, against `netlify dev`.
 
 ## UI rules (design system)
 
@@ -101,29 +97,24 @@ If anything here conflicts with your defaults or with an older pattern in the co
 Do not read or edit `.env*`, `appsettings*.json`, `web.config` or any config containing secrets. Ask the owner if you need a value from them.
 
 ## Deploy
-The live app runs on the owner's MacBook (LaunchAgents) and is reached over Tailscale; see `DEPLOY.md`. To ship: merge into `main`, then run `deploy/home/workout-logger.sh update`. Real data is `~/WorkoutLogger/data` (never the dev `data/`). Railway configs remain as a paid alternative.
+Netlify deploys `main` automatically (base directory `frontend`). Steps, env vars, data move and backup: `DEPLOY.md`.
 
 ## Run locally
 ```bash
-# Backend (terminal 1)
-cd backend
-python -m pip install -r requirements.txt
-python -m uvicorn app.main:app --reload       # http://localhost:8000/docs
-
-# Frontend (terminal 2)
-cd frontend
-npm install
-npm run dev                                   # http://localhost:3000
+npm i -g netlify-cli              # once
+cd frontend && npm install
+netlify dev                       # http://localhost:8888 (local Postgres + Blobs)
+netlify database migrations apply # first time / after a new migration
 ```
-Run uvicorn from `backend/` as `app.main:app`. `cd app && python main.py` fails, because the imports are `from app...`.
+Then restore a backup on **Your data**, or seed with `python3 scripts/seed_workouts.py http://localhost:8888/api`.
 
 ## Checks before committing
-- Backend: start the server and hit `/docs` or curl the endpoints you touched. There's no test suite yet.
-- Frontend: `cd frontend && npx tsc --noEmit && npm run build`
-- For UI changes, actually open the page in a browser.
+- `cd frontend && npx tsc --noEmit && npm run build`
+- API changes: curl the routes on `netlify dev` (no test suite yet).
+- UI changes: actually open the page in a browser.
 
 ## Git workflow (cloud + local)
-- The working branch is `claude/read-context-md-m0fcE`. `main` is what goes live (`deploy/home/workout-logger.sh update` pulls it), so merge into `main` only when a change is ready. `dev` still holds the **old** AI-analysis app.
+- The working branch is `claude/read-context-md-m0fcE`. `main` is what goes live (Netlify deploys every push to it), so merge into `main` only when a change is ready. `dev` still holds the **old** AI-analysis app.
 - Always `git pull` before starting and push when you stop, so the other environment sees the work.
 - **Update `PROGRESS.md` in the same commit** as the work it describes (what you did, what's next, any gotchas).
 - Cloud sessions sometimes can't push (no GitHub credentials). If that happens, say so clearly rather than leaving the work silently unpushed.

@@ -1,8 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Self-contained server bundle for the Docker image (frontend/Dockerfile).
-  output: "standalone",
+  // Netlify's Next.js runtime builds the server; no standalone output needed.
 };
 
 export default nextConfig;

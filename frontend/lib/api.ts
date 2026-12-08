@@ -19,9 +19,15 @@ import type {
   ActivityCreate
 } from "@/types";
 
-// Same-origin proxy (app/api/[...path]/route.ts) by default. Set NEXT_PUBLIC_API_URL
-// only to call a backend directly (it then needs CORS for this origin).
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "/api";
+// The API lives in this Next.js app (app/api/**/route.ts), same origin.
+const API_BASE_URL = "/api";
+
+/** Signed out (or the session ran out): go to the sign-in page and come back here after. */
+function toLogin() {
+  if (typeof window === "undefined" || window.location.pathname === "/login") return;
+  const next = window.location.pathname + window.location.search;
+  window.location.href = `/login${next === "/" ? "" : `?next=${encodeURIComponent(next)}`}`;
+}
 
 class APIClient {
   private baseURL: string;
@@ -43,6 +49,7 @@ class APIClient {
       },
     });
 
+    if (response.status === 401) toLogin();
     if (!response.ok) {
       const error = await response.json().catch(() => ({
         detail: response.statusText,
@@ -111,6 +118,7 @@ class APIClient {
     body.append("file", file, filename);
     // No JSON Content-Type here: the browser sets the multipart boundary.
     const res = await fetch(`${this.baseURL}/exercises/${exerciseId}/image`, { method: "POST", body });
+    if (res.status === 401) toLogin();
     if (!res.ok) {
       const err = await res.json().catch(() => ({ detail: res.statusText }));
       throw new Error(err.detail || `HTTP ${res.status}`);
@@ -197,6 +205,25 @@ class APIClient {
   /** Returns null when the day was left empty and its log was removed. */
   async removeActivity(date: string, activityId: string): Promise<WorkoutLog | null> {
     return this.request<WorkoutLog | null>(`/logs/${date}/activities/${activityId}`, { method: "DELETE" });
+  }
+
+  // ==================== Sign-in and data ====================
+
+  async authStatus(): Promise<{ auth_enabled: boolean; signed_in: boolean }> {
+    return this.request(`/auth/me`);
+  }
+
+  async login(password: string): Promise<void> {
+    await this.request(`/auth/login`, { method: "POST", body: JSON.stringify({ password }) });
+  }
+
+  async logout(): Promise<void> {
+    await this.request(`/auth/logout`, { method: "POST" });
+  }
+
+  /** Restore a backup file into an empty app. */
+  async restoreBackup(fileText: string): Promise<Record<string, number>> {
+    return this.request(`/backup`, { method: "POST", body: fileText });
   }
 
   async deleteLog(date: string): Promise<void> {

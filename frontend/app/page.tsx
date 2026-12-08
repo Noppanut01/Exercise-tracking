@@ -209,6 +209,9 @@ export default function HomePage() {
               <Button href="/history" variant="secondary" size="sm" icon="calendar">
                 History
               </Button>
+              <Button href="/data" variant="secondary" size="sm" icon="note">
+                Your data
+              </Button>
             </nav>
           </>
         )}

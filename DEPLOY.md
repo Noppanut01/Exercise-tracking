@@ -1,119 +1,77 @@
-# Deploying Workout Logger
+# Deploying Workout Logger (Netlify)
 
-**Current setup (2026-11-29): the owner's MacBook + Tailscale** (free; Railway's trial ran out).
-The Railway instructions further down still work if you ever move to a paid host.
-
-## Home: this Mac + Tailscale
+Since 2026-12-08 the whole app is one Next.js project on Netlify:
 
 ```
-Phone (Tailscale app) ──HTTPS, tailnet only──▶ tailscale serve ──▶ 127.0.0.1:3100 Next.js (standalone)
-                                                                        │ /api/* proxy
-                                                                        ▼
-                                                    127.0.0.1:8100 FastAPI ──▶ ~/WorkoutLogger/data
+Phone / laptop ──HTTPS──▶ Netlify
+                           ├─ middleware.ts         sign-in check (APP_PASSWORD, 30-day cookie)
+                           ├─ pages (app/**)        the UI
+                           ├─ API (app/api/**)      Netlify Functions
+                           │    ├─ Netlify Database  Postgres: exercises, sets, logs, activities
+                           │    └─ Netlify Blobs     store "media" (ap-southeast-1): exercise pictures
+                           └─ deploys on every push to `main`
 ```
 
-`deploy/home/workout-logger.sh` does the Mac side:
+Everything lives in `frontend/`. The site's **base directory is `frontend`**; build settings are in
+`frontend/netlify.toml`. The build also reads `../design-system` (Netlify clones the whole repo).
 
-| Command | What it does |
+## Environment variables (Netlify → Project configuration → Environment variables)
+
+| Name | Value |
 |---|---|
-| `install` | Clones `main` from this checkout into `~/WorkoutLogger/app`, copies `data/` once into `~/WorkoutLogger/data`, builds, and installs two LaunchAgents (`com.workoutlogger.backend`, `com.workoutlogger.frontend`) that start at login and restart if they crash. |
-| `update` | After merging into `main`: pull, rebuild, restart. **This is "deploy" now.** |
-| `status` / `logs` | Are both up; last log lines (`~/WorkoutLogger/logs`). |
-| `uninstall` | Stops and removes the LaunchAgents. Keeps the data and the app copy. |
+| `APP_PASSWORD` | **Required.** Your sign-in password. Long and unique. Changing it signs every device out. Without it the site is open to anyone. |
+| `APP_TZ` | Optional. Default `Asia/Bangkok`. Decides what "today" is for streaks. |
 
-- Both services listen on `127.0.0.1` only, so nothing is open to the Wi-Fi network. No `APP_PASSWORD`: only devices in your tailnet can reach it.
-- Your real data is `~/WorkoutLogger/data` (separate from the dev checkout's `data/`, which stays for testing). Back it up: Time Machine, or open `/api/backup` in the app.
-- The app is only reachable while the Mac is **awake**. Closing the lid sleeps a MacBook. On power, turn on System Settings → Battery → Options → *Prevent automatic sleeping on power adapter when the display is off*.
+The database connection is provided by Netlify automatically (no variable to set).
 
-### Tailscale (once, by the owner)
-1. Install Tailscale on the Mac (tailscale.com/download or the Mac App Store) and sign in.
-2. Install Tailscale on the phone and sign in with the same account.
-3. In the Tailscale admin console → DNS: turn on **MagicDNS** and **HTTPS Certificates**.
-4. On the Mac: `tailscale serve --bg 3100` (with the App Store app, the CLI is
-   `/Applications/Tailscale.app/Contents/MacOS/Tailscale`). It prints the URL,
-   `https://<mac-name>.<tailnet>.ts.net`. Open it on the phone and *Add to Home Screen*.
+## First setup (owner, once)
 
-`serve` is remembered across restarts. `tailscale serve status` shows it; `tailscale serve --https=443 off` removes it.
+1. Netlify → **Add new project → Import an existing project → GitHub** → `Noppanut01/Exercise-tracking`.
+2. Branch to deploy: `main`. **Base directory: `frontend`**. Leave the build command and publish
+   directory as detected (they come from `frontend/netlify.toml`).
+3. Before the first deploy, add the environment variable **`APP_PASSWORD`**.
+4. Deploy. The first deploy provisions Netlify Database and applies
+   `frontend/netlify/database/migrations/*` automatically.
+   - If the deploy log says *database feature not available for this account*, the account is on a
+     legacy plan: switch the team to the current **Free** (credit-based) plan, then redeploy.
+5. Open the site, sign in, *Add to Home Screen* on the phone.
 
----
+## Moving the data from the old app
 
-# Railway (alternative, paid)
+The old app kept its data in `~/WorkoutLogger/data` on the Mac.
 
-Two Railway services from this repo, in one project:
-
-```
-Phone ──HTTPS──▶ frontend (Next.js, public, one password)
-                    │  /api/* proxied over Railway's private network
-                    ▼
-                 backend (FastAPI, no public domain) ──▶ SQLite on a volume at /data
+```bash
+python3 scripts/export_sqlite_backup.py
 ```
 
-The browser only ever talks to the frontend. The backend has no public URL, so the
-password on the frontend protects everything.
-
-## Environment variables
-
-| Service | Variable | Value |
-|---|---|---|
-| backend | `APP_TZ` | `Asia/Bangkok` (default in the Dockerfile). Decides what "today" is for streaks. |
-| backend | `DATABASE_DIR` | `/data` (default in the Dockerfile). Must be the volume's mount path. |
-| frontend | `BACKEND_URL` | `http://${{backend.RAILWAY_PRIVATE_DOMAIN}}:8000` |
-| frontend | `APP_PASSWORD` | A long password of your choice. Unset = no password (local dev only). |
-
-Read at runtime, so changing them only needs a redeploy, not a rebuild.
-
-## First deploy
-
-Names and menus below are Railway's at the time of writing; they move around sometimes.
-
-1. **Branch:** deploy from `main`.
-   Work happens on `claude/read-context-md-m0fcE`; merging into `main` is what goes live.
-2. **New project** → *Deploy from GitHub repo* → this repo. Rename the service to **`backend`**
-   (the private hostname `backend.railway.internal` comes from this name).
-3. **backend → Settings**
-   - Root Directory: `backend`
-   - Config file (Railway config as code): `/backend/railway.json`
-   - Branch: `main`
-   - Networking: **don't** generate a public domain.
-4. **backend → add a Volume**, mount path `/data`. Without it every deploy starts with an empty database.
-5. **New service** in the same project → *GitHub repo* → the same repo. Rename it **`frontend`**.
-6. **frontend → Settings**
-   - Root Directory: leave empty (the repo root; the build needs `design-system/`)
-   - Config file: `/frontend/railway.json`
-   - Branch: `main`
-   - Networking → *Generate Domain*, port `3000`.
-7. **frontend → Variables**: `BACKEND_URL` and `APP_PASSWORD` from the table above.
-8. Deploy both. Open the frontend's domain, sign in with any username and your password,
-   then *Add to Home Screen* on the phone.
-
-Health checks: backend `/health`, frontend `/healthz` (public, shows no data).
+writes `~/Desktop/workout-logger-backup.json` (tables + pictures). Then on the new site:
+**Your data → Restore → Choose backup file**. Restore only works while the app is empty, so it can
+never overwrite real data. Delete the file afterwards (it is your personal data).
 
 ## Backup
 
-Open `https://<your-domain>/api/backup` (signed in). It downloads
-`workout-YYYY-MM-DD.zip`: `workout.db` (a consistent SQLite snapshot taken while the app
-runs) and `media/` (exercise pictures). Do this now and then; Railway volumes aren't
-backed up by this app.
+**Your data → Download backup** gives one JSON file with every table and every picture. The same
+file restores into an empty app (a new site, or local dev).
 
-There's no restore button yet. To restore, put `workout.db` and `media/` back in `/data`
-on the volume and restart the backend.
+## Schema changes
 
-Exercise pictures from the library are copied from GitHub (free-exercise-db) when you pick
-them, so the backend needs outbound internet; after that they're served from the volume.
+Add a **new** file under `frontend/netlify/database/migrations/` (e.g.
+`netlify database migrations new -d "add something"`). It is applied on the next deploy, before
+publishing; a failing migration blocks the publish. Never edit, rename or delete an applied migration.
 
-## Run the production build locally
+## Local development
 
 ```bash
+npm i -g netlify-cli            # once
 cd frontend
-npm run build
-cp -r public .next/standalone/ && cp -r .next/static .next/standalone/.next/
-cd .next/standalone
-PORT=3100 BACKEND_URL=http://localhost:8000 APP_PASSWORD=try-me node server.js
+npm install
+netlify dev                     # http://localhost:8888, local Postgres + local Blobs
+netlify database migrations apply   # in another terminal, the first time and after new migrations
 ```
 
-With Docker running, the images build the same way Railway builds them:
+Sign-in is off locally unless you start it with `APP_PASSWORD=... netlify dev`. To get data, restore a
+backup file on **Your data**, or run `python3 scripts/seed_workouts.py http://localhost:8888/api`.
 
-```bash
-docker build -t wl-backend backend
-docker build -f frontend/Dockerfile -t wl-frontend .
-```
+`netlify dev` quirk: when an API route returns 404, the dev proxy retries `….html` / `…/index.html`,
+so a POST that should 404 shows up as 405 and `/api/logs/<missing day>` as 422. Production is not
+affected.

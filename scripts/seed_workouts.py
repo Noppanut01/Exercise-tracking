@@ -1,7 +1,7 @@
 """Add warm-up / cool-down / workout exercises and sets to a Workout Logger backend.
 
-Usage: python3 scripts/seed_workouts.py http://127.0.0.1:8100   (live app)  or  http://127.0.0.1:8000 (dev)
-Back up the database first (cp ~/WorkoutLogger/data/workout.db somewhere).
+Usage: python3 scripts/seed_workouts.py http://localhost:8888/api   (netlify dev, sign-in off)
+Back up first (Your data → Download backup). The live site needs sign-in, so run it against netlify dev.
 Idempotent: existing exercises are reused, existing sets with the same name are skipped,
 and the 7-minute set only gets warm-up/cool-down added once.
 """
@@ -144,11 +144,11 @@ SEVEN_MIN = "7 นาทีทุกวัน"
 
 
 def main():
-    ex = {e["name"]: e for e in call("GET", "/exercises/")}
+    ex = {e["name"]: e for e in call("GET", "/exercises")}
 
     for name, (cat, desc, lib) in EXERCISES.items():
         if name not in ex:
-            ex[name] = call("POST", "/exercises/", {"name": name, "category": cat, "description": desc})
+            ex[name] = call("POST", "/exercises", {"name": name, "category": cat, "description": desc})
             print("+ exercise", name)
         if lib and not ex[name]["images"]:
             try:
@@ -171,7 +171,7 @@ def main():
             out.append({"exercise_id": ex[name]["id"], "order": i, **{k: v for k, v in row.items() if v is not None}})
         return out
 
-    sets = {s["name"]: s for s in call("GET", "/sets/")}
+    sets = {s["name"]: s for s in call("GET", "/sets")}
 
     # 7-minute set: warm-up first, cool-down last (once).
     if SEVEN_MIN in sets:
@@ -202,10 +202,10 @@ def main():
             continue
         main_rows = [dict(x) for x in main_rows]
         main_rows[-1]["rest_after_seconds"] = 30
-        call("POST", "/sets/", {"name": name, "description": desc, "exercises": rows(WARM_UP + main_rows + COOL_DOWN)})
+        call("POST", "/sets", {"name": name, "description": desc, "exercises": rows(WARM_UP + main_rows + COOL_DOWN)})
         print("+ set", name)
 
-    for s in call("GET", "/sets/"):
+    for s in call("GET", "/sets"):
         print(f"  {s['name']}: {s['exercise_count']} rows, ≈{round(s['est_seconds'] / 60)} min")
 
 
