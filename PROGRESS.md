@@ -7,11 +7,9 @@ Newest entries go at the top of the log. Keep "Next up" current.
 
 | Area | Status |
 |------|--------|
-| Backend API (exercises, sets, logs, stats) | ✅ Rewritten 2026-12-08 as Next.js route handlers (`frontend/app/api`, `frontend/lib/server`) on Netlify Database + Blobs; same paths and JSON as the old FastAPI app (25 endpoints compared against it) |
-| Sign-in | ✅ One password (`APP_PASSWORD`), `/login`, 30-day signed cookie, sign out on Your data |
-| Backup / restore | ✅ Your data page: download one JSON file; restore into an empty app. `scripts/export_sqlite_backup.py` converts the old SQLite data |
+| Backend API (exercises, sets, logs, stats) | ✅ Done, manually tested |
 | Streak logic (lenient mode) | ✅ Done, tested 5 scenarios plus an end-to-end API check |
-| Frontend (Next 15, Tailwind, API client, types) | ✅ Done, `tsc` and `npm run build` pass |
+| Frontend scaffold (Next 15, Tailwind, API client, types) | ✅ Done, `tsc` and `npm run build` pass |
 | Design system (`design-system/`) wired into frontend | ✅ Tokens, Tailwind theme, fonts, `<Icon>`, primitives in `components/ui/`, AppShell (tab bar / top nav) |
 | Dashboard page `/` | ✅ Rebuilt on the design system (Today card 3 states, Rest button works, stat tiles, last 5 days) |
 | Exercises page `/exercises` | ✅ Rebuilt on the design system (filter chips, add/edit sheet, overflow → confirm delete, empty state, "Used in N sets") |
@@ -20,14 +18,12 @@ Newest entries go at the top of the log. Keep "Next up" current.
 | History page `/history` (calendar + log a day) | ✅ Month calendar with streak chain, legend, month totals; day sheet to switch Workout/Rest, add/remove sets, rest note, clear a day |
 | Exercise pictures | ✅ Upload your own (photo/GIF) or pick from free-exercise-db; thumbnails in lists, picture shown right away in the session (small 160px timer beside it), Next-card thumbnail |
 | Hand-logged activities | ✅ "Log activity" on the Today card (run, badminton…): pick or create an exercise, time, optional km, note. Counts as a workout day |
-| Deployment | 🟡 Netlify, ready in code (`frontend/netlify.toml`, migrations). ⏳ Owner connects the repo on Netlify (base dir `frontend`, `APP_PASSWORD`). Old Mac/Tailscale setup still running until the data is moved |
+| Deployment | ✅ Running on the owner's MacBook (`deploy/home/workout-logger.sh`, LaunchAgents, 127.0.0.1:3100/8100). ✅ Tailscale serve on (HTTPS, tailnet only). ⏳ Phone not in the tailnet yet. Railway trial expired (configs kept) |
 | Automated tests | ⏳ None |
 
 ## Next up (in order)
-1. **Owner:** Netlify → Import from GitHub, branch `main`, base directory `frontend`, env var `APP_PASSWORD`, deploy (`DEPLOY.md`). If the database can't be created on the legacy plan, switch to the current Free plan.
-2. Check the deploy: `/api/health`, sign-in, a 404 from the API passes through (not 405).
-3. Move the data: `python3 scripts/export_sqlite_backup.py` → Your data → Restore.
-4. Retire the Mac setup: `~/WorkoutLogger/app/deploy/home/workout-logger.sh uninstall` (that copy still has the script), `tailscale serve --https=443 off`, then uninstall Tailscale if wanted. Keep `~/WorkoutLogger/data` until the restore is confirmed.
+1. **Owner:** sign in to Tailscale on the phone (same account), open the `https://<mac>.<tailnet>.ts.net` URL, Add to Home Screen.
+2. Then on the phone: run a session, log an activity, download `/api/backup` once.
 
 ## Known issues / tech debt
 - `GET /logs/stats/summary`: `total_exercises` actually counts completed-set log entries (misnamed).
@@ -37,26 +33,16 @@ Newest entries go at the top of the log. Keep "Next up" current.
 - Re-logging today with `PUT` resets `completed_at` of the earlier entries (the whole list is replaced).
 - Theme follows the system only; there's no in-app light/dark override yet (README asks for one).
 - BottomSheet has no swipe-down-to-close yet (scrim tap, Escape and Close work).
+- Exercise/set/log list routes are defined with a trailing slash (`/exercises/`), the client calls `/exercises`, so those calls get a 307 that the `/api` proxy follows server-side. Works (incl. POST), but could be tidied.
 - Deleting a set also deletes its `WorkoutLogSet` rows (cascade), so past days can lose their sets and the streak can change. The confirm dialog says so.
+- `rest_seconds` column default (60) still fills in when a Time exercise sends null. Harmless: nothing reads it for Time.
 - No root `README.md` or `frontend/README.md` (deploy steps are in `DEPLOY.md`).
-- `rest_seconds`/`rest_after_seconds` default to 60 when a set row omits them (old Pydantic behaviour, kept on purpose).
-- `netlify dev` turns API 404s on POST into 405 (it retries static fallbacks). Dev only.
-- Netlify Blobs `get()` on a missing key hangs under `netlify dev`; `getMedia` checks `getMetadata()` first.
-- Null fields are now omitted from API JSON instead of sent as `null`; the frontend treats both the same.
-- Restore is all-or-nothing into an empty app; pictures are written first, so a failed restore can leave unused blobs (harmless).
+- No restore button for backups; restoring means replacing `/data/workout.db` on the volume.
+- Docker images weren't built locally (Docker wasn't running). The standalone Next build and the proxy/password were tested; the first Railway build is the real check of the Dockerfiles.
 - History loads every log (`GET /logs?limit=5000`) to compute "streak day N" per day. Fine for one user; page it by month if it ever gets slow.
 - The day note on History is the rest-day note only (`rest_day_note`). Workout days have per-set notes (set from the session), shown read-only in the day sheet.
 
 ## Log
-
-### 2026-12-08 (local), moved to Netlify: one Next.js app, Postgres, Blobs, sign-in
-- Owner stopped using Tailscale and chose Netlify with a single-person login, and agreed to change the backend stack. Railway's trial had expired; Netlify can't run Python or keep a SQLite file.
-- New: the API as Next.js route handlers in `frontend/app/api/**` over `frontend/lib/server/*` (Netlify Database via `pg` on `getConnectionString()`, Netlify Blobs store `media` in ap-southeast-1). Schema in `frontend/netlify/database/migrations/20261208120000_initial_schema.sql` (text UUID ids kept so old data imports unchanged). Streak/stat rules ported 1:1 (`calculateStreaks`).
-- Sign-in: `lib/auth.ts` (Web Crypto HMAC, cookie `wl_session`, 30 days, HttpOnly/Secure/SameSite=Lax, keyed from `APP_PASSWORD`), `middleware.ts` (pages → `/login?next=`, API → 401), `/login` page, `/api/auth/{login,logout,me}`, 0.8 s delay on a wrong password. `lib/api.ts` sends you to `/login` on 401. AppShell hides navigation on `/login`.
-- Your data page (`/data`, linked from Home): download backup (`GET /api/backup`, JSON incl. base64 pictures), restore (`POST /api/backup`, empty app only), sign out.
-- `scripts/export_sqlite_backup.py`: old `~/WorkoutLogger/data` → backup JSON (enum names lower-cased, UTC timestamps).
-- Removed: `backend/` (FastAPI), `deploy/home/`, Railway configs, Dockerfiles, the `/api` proxy route, `output: "standalone"`. `frontend/netlify.toml` (base directory `frontend` is set on the Netlify site; a root netlify.toml with `base` confused the CLI).
-- Tested on `netlify dev` with the real data restored locally: all 25 read endpoints identical to the old API (ignoring null vs missing and timestamp format), 29/31 write-path checks pass (the 2 "failures" are the dev-only 404 → 405/422 proxy quirk), sign-in flow by curl and in the browser at phone size (redirect with `next`, wrong password message, cookie flags, tampered cookie 401, sign out), backup download 34 exercises / 6 sets / 9 days / 52 pictures, images served from Blobs. `tsc` + `next build` pass.
 
 ### 2026-11-29 (local), warm-up / cool-down and new workout sets (content)
 - `scripts/seed_workouts.py <api>` (idempotent): adds bodyweight exercises with Thai cues and free-exercise-db pictures, a 6-move dynamic **warm-up** (~3 min: march, arm circles, hip circles, torso twist, toe touches, inchworm) and a 6-stretch static **cool-down** (~5.5 min, 30 s per side: hamstring, quad, hip flexor, glute, shoulder, child's pose).

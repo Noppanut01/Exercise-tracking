@@ -21,9 +21,8 @@ const SAFE_X = { paddingLeft: "env(safe-area-inset-left)", paddingRight: "env(sa
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? "/";
-  // The workout session and the sign-in page are full-screen, without navigation.
-  const bare = /^\/sets\/[^/]+\/start/.test(pathname) || pathname === "/login";
-  if (bare) return <>{children}</>;
+  const inSession = /^\/sets\/[^/]+\/start/.test(pathname);
+  if (inSession) return <>{children}</>;
 
   return (
     <div className="min-h-screen bg-surface">

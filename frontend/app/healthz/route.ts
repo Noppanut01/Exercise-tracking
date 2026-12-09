@@ -1,4 +1,4 @@
-/** Health check. Public (skipped by the password middleware) and shows no data. */
+/** Railway health check. Public (skipped by the password middleware) and shows no data. */
 export const dynamic = "force-dynamic";
 
 export function GET() {

@@ -1,30 +1,37 @@
 /**
- * Everything needs a signed-in session, except the sign-in page itself and a few public
- * files. Pages redirect to /login; API calls get 401 (the client then goes to /login).
- * Without APP_PASSWORD (local dev) sign-in is off.
+ * One password for the whole app (single user, no accounts).
+ * Set APP_PASSWORD in production; when it's unset (local dev) nothing is asked.
+ * The browser shows its own sign-in prompt; any username works.
  */
 import { NextResponse, type NextRequest } from "next/server";
-import { SESSION_COOKIE, authEnabled, verifySessionToken } from "@/lib/auth";
 
-const PUBLIC = ["/login", "/api/auth/login", "/api/auth/me", "/api/health", "/healthz"];
+function safeEqual(a: string, b: string) {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
 
-export async function middleware(req: NextRequest) {
-  if (!authEnabled()) return NextResponse.next();
-  const { pathname, search } = req.nextUrl;
-  if (PUBLIC.includes(pathname)) return NextResponse.next();
+export function middleware(req: NextRequest) {
+  const password = process.env.APP_PASSWORD;
+  if (!password) return NextResponse.next();
 
-  if (await verifySessionToken(req.cookies.get(SESSION_COOKIE)?.value)) return NextResponse.next();
-
-  if (pathname.startsWith("/api/")) {
-    return NextResponse.json({ detail: "Sign in first." }, { status: 401 });
+  const header = req.headers.get("authorization") ?? "";
+  if (header.startsWith("Basic ")) {
+    try {
+      const decoded = atob(header.slice(6));
+      const given = decoded.slice(decoded.indexOf(":") + 1);
+      if (safeEqual(given, password)) return NextResponse.next();
+    } catch {}
   }
-  const url = req.nextUrl.clone();
-  url.pathname = "/login";
-  url.search = pathname === "/" ? "" : `?next=${encodeURIComponent(pathname + search)}`;
-  return NextResponse.redirect(url);
+
+  return new NextResponse("Sign in to open Workout Logger.", {
+    status: 401,
+    headers: { "WWW-Authenticate": 'Basic realm="Workout Logger", charset="UTF-8"' },
+  });
 }
 
 export const config = {
-  // Everything except Next's own files, fonts and the favicon.
-  matcher: ["/((?!_next/static|_next/image|fonts/|favicon.ico).*)"],
+  // Everything except Next's own static files and the health check.
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|healthz).*)"],
 };
