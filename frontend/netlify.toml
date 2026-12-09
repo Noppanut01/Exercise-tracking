@@ -1,10 +1,10 @@
-# Workout Logger on Netlify: one Next.js app (pages + API in app/api), Postgres on Neon
-# (DATABASE_URL), Netlify Blobs for exercise pictures.
-# The repo-root netlify.toml sets base = "frontend". The build also needs ../design-system,
-# which Netlify keeps because it clones the whole repo.
+# Workout Logger on Netlify: one Next.js app (pages + API in app/api), Netlify Database
+# (Postgres; migrations in netlify/database/migrations are applied on deploy) and
+# Netlify Blobs (exercise pictures).
+# The site's base directory is "frontend" (set on the site). The build also needs
+# ../design-system, which Netlify keeps because it clones the whole repo.
 [build]
-  # Apply new SQL files in db/migrations to DATABASE_URL, then build.
-  command = "node scripts/migrate.mjs && npm run build"
+  command = "npm run build"
   publish = ".next"
 
 [build.environment]

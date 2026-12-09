@@ -7,7 +7,7 @@ Newest entries go at the top of the log. Keep "Next up" current.
 
 | Area | Status |
 |------|--------|
-| Backend API (exercises, sets, logs, stats) | ✅ Rewritten 2026-12-08 as Next.js route handlers (`frontend/app/api`, `frontend/lib/server`) on Neon Postgres + Netlify Blobs; same paths and JSON as the old FastAPI app (25 endpoints compared against it) |
+| Backend API (exercises, sets, logs, stats) | ✅ Rewritten 2026-12-08 as Next.js route handlers (`frontend/app/api`, `frontend/lib/server`) on Netlify Database + Blobs; same paths and JSON as the old FastAPI app (25 endpoints compared against it) |
 | Sign-in | ✅ One password (`APP_PASSWORD`), `/login`, 30-day signed cookie, sign out on Your data |
 | Backup / restore | ✅ Your data page: download one JSON file; restore into an empty app. `scripts/export_sqlite_backup.py` converts the old SQLite data |
 | Streak logic (lenient mode) | ✅ Done, tested 5 scenarios plus an end-to-end API check |
@@ -20,15 +20,14 @@ Newest entries go at the top of the log. Keep "Next up" current.
 | History page `/history` (calendar + log a day) | ✅ Month calendar with streak chain, legend, month totals; day sheet to switch Workout/Rest, add/remove sets, rest note, clear a day |
 | Exercise pictures | ✅ Upload your own (photo/GIF) or pick from free-exercise-db; thumbnails in lists, picture shown right away in the session (small 160px timer beside it), Next-card thumbnail |
 | Hand-logged activities | ✅ "Log activity" on the Today card (run, badminton…): pick or create an exercise, time, optional km, note. Counts as a workout day |
-| Deployment | 🟡 Netlify project `workout-logger-np` created, `APP_PASSWORD` set. Netlify Database refused (legacy plan) → switched to Neon. ⏳ Owner adds `DATABASE_URL`, then deploy. Old Mac/Tailscale setup still running until the data is moved |
+| Deployment | 🟡 Netlify, ready in code (`frontend/netlify.toml`, migrations). ⏳ Owner connects the repo on Netlify (base dir `frontend`, `APP_PASSWORD`). Old Mac/Tailscale setup still running until the data is moved |
 | Automated tests | ⏳ None |
 
 ## Next up (in order)
-1. **Owner:** Neon free project (Singapore), pooled connection string → Netlify env var `DATABASE_URL` on `workout-logger-np` (`DEPLOY.md`).
-2. Deploy, then check: `/api/health`, sign-in, an API 404 passes through (not 405).
+1. **Owner:** Netlify → Import from GitHub, branch `main`, base directory `frontend`, env var `APP_PASSWORD`, deploy (`DEPLOY.md`). If the database can't be created on the legacy plan, switch to the current Free plan.
+2. Check the deploy: `/api/health`, sign-in, a 404 from the API passes through (not 405).
 3. Move the data: `python3 scripts/export_sqlite_backup.py` → Your data → Restore.
-4. Optional: link the GitHub repo on the Netlify project for automatic deploys.
-5. Retire the Mac setup: `~/WorkoutLogger/app/deploy/home/workout-logger.sh uninstall`, `tailscale serve --https=443 off`, then uninstall Tailscale if wanted. Keep `~/WorkoutLogger/data` until the restore is confirmed.
+4. Retire the Mac setup: `~/WorkoutLogger/app/deploy/home/workout-logger.sh uninstall` (that copy still has the script), `tailscale serve --https=443 off`, then uninstall Tailscale if wanted. Keep `~/WorkoutLogger/data` until the restore is confirmed.
 
 ## Known issues / tech debt
 - `GET /logs/stats/summary`: `total_exercises` actually counts completed-set log entries (misnamed).
@@ -43,20 +42,12 @@ Newest entries go at the top of the log. Keep "Next up" current.
 - `rest_seconds`/`rest_after_seconds` default to 60 when a set row omits them (old Pydantic behaviour, kept on purpose).
 - `netlify dev` turns API 404s on POST into 405 (it retries static fallbacks). Dev only.
 - Netlify Blobs `get()` on a missing key hangs under `netlify dev`; `getMedia` checks `getMetadata()` first.
-- Local dev needs a Postgres in `DATABASE_URL` (a Neon dev branch); `netlify dev` no longer provides one.
 - Null fields are now omitted from API JSON instead of sent as `null`; the frontend treats both the same.
 - Restore is all-or-nothing into an empty app; pictures are written first, so a failed restore can leave unused blobs (harmless).
 - History loads every log (`GET /logs?limit=5000`) to compute "streak day N" per day. Fine for one user; page it by month if it ever gets slow.
 - The day note on History is the rest-day note only (`rest_day_note`). Workout days have per-set notes (set from the session), shown read-only in the day sheet.
 
 ## Log
-
-### 2026-12-08 (local), Netlify Database refused → Neon; Next.js 15.5
-- Created Netlify project `workout-logger-np` via the Netlify MCP; owner set `APP_PASSWORD` (generated locally with `openssl rand`, never shared). Deploys were done by uploading a fresh `git clone` (so `data/`, `.venv` etc. never leave the machine). Added a repo-root `netlify.toml` (`base = "frontend"`), because a project created via API has no base directory.
-- Both deploys failed in "Netlify Database setup": `createSiteDatabase` → `403 database feature not available for this account` (team still on the legacy plan, even after the owner tried to switch). Owner chose Neon (free).
-- Removed `@netlify/database` (its presence triggers provisioning). `lib/server/db.ts` now uses `DATABASE_URL`. Migrations moved to `frontend/db/migrations/`, applied by `scripts/migrate.mjs` (tracks `schema_migrations`, one transaction per file) at the start of the Netlify build command.
-- Upgraded Next.js 15.1.6 → 15.5.29 (Netlify's build log flagged 15.1.6 as having a security vulnerability).
-- Re-tested against an embedded local Postgres (`@netlify/database-dev`, scratch only): migrate runs once then reports up to date; restore of the real backup; 19 read endpoints identical to the old app; 29/31 write checks (same 2 dev-proxy quirks); signed-in requests with the cookie. `tsc` + `next build` pass.
 
 ### 2026-12-08 (local), moved to Netlify: one Next.js app, Postgres, Blobs, sign-in
 - Owner stopped using Tailscale and chose Netlify with a single-person login, and agreed to change the backend stack. Railway's trial had expired; Netlify can't run Python or keep a SQLite file.

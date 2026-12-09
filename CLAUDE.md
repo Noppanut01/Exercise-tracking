@@ -21,16 +21,16 @@ The full product spec is in `CONTEXT.md`. The design system lives in `design-sys
   - Time-based exercise: a 3-second **Get ready** countdown first (owner, 2026-11-29), then the countdown starts **automatically** and moves on by itself when done. A **Restart** button starts that exercise over (get-ready included).
   - Reps-based exercise: the user taps **Done** after each set. Rest then counts down automatically, and the user taps to **start the next set**. Never auto-advance a reps exercise.
   - Rest periods always count down automatically.
-- Single user. One password sign-in (owner, 2026-12-08), Postgres on Neon.
+- Single user. One password sign-in (owner, 2026-12-08), Postgres on Netlify.
 - The owner communicates in Thai. Reply in Thai unless asked otherwise.
 
 ## Stack and layout
-One Next.js app on **Netlify** with Postgres on **Neon** (since 2026-12-08; the old FastAPI/SQLite backend and the Mac/Tailscale/Railway setups are gone). Everything is in `frontend/`.
+One Next.js app on **Netlify** (since 2026-12-08; the old FastAPI/SQLite backend and the Mac/Tailscale/Railway setups are gone). Everything is in `frontend/`.
 - `frontend/app/**`: pages. `frontend/app/api/**/route.ts`: the API (Netlify Functions), same paths and JSON shapes as the old FastAPI app (`/api/exercises`, `/api/sets`, `/api/logs`, `/api/logs/{date}/activities`, `/api/logs/stats/summary`, `/api/library/search`, `/api/media/{name}`, `/api/backup`, `/api/auth/*`, `/api/health`). Errors are `{"detail": "..."}`.
 - `frontend/lib/server/`: server-only data layer.
-  - `db.ts`: Postgres (Neon) through a `pg.Pool` on `DATABASE_URL`; `q`/`one`/`tx` helpers with `$1` params. (Netlify Database isn't available on the owner's Netlify plan; don't add `@netlify/database`, its presence makes Netlify try to provision one and fail the build.)
+  - `db.ts`: Netlify Database (Postgres) through a `pg.Pool` on `getConnectionString()`; `q`/`one`/`tx` helpers with `$1` params.
   - `exercises.ts`, `sets.ts`, `logs.ts` (streaks + stats: `calculateStreaks`), `media.ts` (Netlify Blobs store `media`, region `ap-southeast-1` on every call), `library.ts` (free-exercise-db), `backup.ts` (JSON export, restore into an empty app only), `clock.ts` ("today" in `APP_TZ`, default Asia/Bangkok; never use the server's date), `http.ts` (route wrapper + validators).
-- Schema: SQL files in `frontend/db/migrations/`, applied in name order by `frontend/scripts/migrate.mjs` at the start of every Netlify build (tracked in `schema_migrations`). Never edit an applied file; add a new one.
+- Schema: SQL migrations in `frontend/netlify/database/migrations/` (applied by Netlify on deploy; locally `netlify database migrations apply`). Never edit an applied migration; add a new one.
 - Sign-in: `frontend/lib/auth.ts` + `frontend/middleware.ts`. One password in `APP_PASSWORD`; a signed 30-day `wl_session` cookie (HMAC keyed from the password). No `APP_PASSWORD` = sign-in off (local dev). `/login` page, sign out on `/data` (Your data).
 - `lib/api.ts`: typed client for `/api` (redirects to `/login` on 401). `types/index.ts` is the API contract; keep server code and types in sync.
 - `components/ui/`: design-system primitives (one per file). `components/ui/icons.ts` is generated from `design-system/icons/` by `node scripts/gen-icons.mjs` (run from `frontend/`).
@@ -97,15 +97,14 @@ If anything here conflicts with your defaults or with an older pattern in the co
 Do not read or edit `.env*`, `appsettings*.json`, `web.config` or any config containing secrets. Ask the owner if you need a value from them.
 
 ## Deploy
-Netlify project `workout-logger-np` (base `frontend` via the root `netlify.toml`). Env vars `APP_PASSWORD`, `DATABASE_URL`. Steps, data move and backup: `DEPLOY.md`.
+Netlify deploys `main` automatically (base directory `frontend`). Steps, env vars, data move and backup: `DEPLOY.md`.
 
 ## Run locally
 ```bash
 npm i -g netlify-cli              # once
 cd frontend && npm install
-# frontend/.env.local: DATABASE_URL=<Neon dev branch> (never the production branch)
-node --env-file=.env.local scripts/migrate.mjs
-netlify dev                       # http://localhost:8888 (Next + local Blobs)
+netlify dev                       # http://localhost:8888 (local Postgres + Blobs)
+netlify database migrations apply # first time / after a new migration
 ```
 Then restore a backup on **Your data**, or seed with `python3 scripts/seed_workouts.py http://localhost:8888/api`.
 

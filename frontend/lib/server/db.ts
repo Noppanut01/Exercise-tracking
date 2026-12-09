@@ -1,21 +1,14 @@
 import "server-only";
+import { getConnectionString } from "@netlify/database";
 import pg, { type PoolClient, type QueryResultRow } from "pg";
 
 /**
- * Postgres on Neon (free plan). The connection string comes from DATABASE_URL, set in Netlify's
- * environment variables (and in .env.local for local dev). Created on first use, so builds
- * never connect. A small pool per function instance; Neon's pooled host handles the rest.
+ * Netlify Database (Postgres). `netlify dev` gives a local database; deploys use the
+ * production (or preview-branch) database. Our own pg.Pool on Netlify's connection string
+ * (one pg version for types); created on first use so builds never connect.
  */
 let shared: pg.Pool | null = null;
-
-function pool(): pg.Pool {
-  if (!shared) {
-    const connectionString = process.env.DATABASE_URL;
-    if (!connectionString) throw new Error("DATABASE_URL is not set");
-    shared = new pg.Pool({ connectionString, max: 3, idleTimeoutMillis: 10_000 });
-  }
-  return shared;
-}
+const pool = () => (shared ??= new pg.Pool({ connectionString: getConnectionString(), max: 3 }));
 
 export type Queryable = { query: PoolClient["query"] };
 
