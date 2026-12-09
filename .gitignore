@@ -38,3 +38,6 @@ next-env.d.ts
 
 # Local exercise pictures (live next to the DB, like data/*.db)
 data/media/
+
+# Netlify CLI local state (holds local test databases; keep out of git)
+.netlify/

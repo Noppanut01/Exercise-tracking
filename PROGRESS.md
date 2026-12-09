@@ -44,6 +44,12 @@ Newest entries go at the top of the log. Keep "Next up" current.
 
 ## Log
 
+### 2026-12-09 (local), Netlify/Neon move cancelled; back to the Mac app
+- Owner cancelled the move ("ยกเลิกทั้งหมด ... รัน local ค้างไว้ที่ port"): Netlify Database was refused on the legacy plan and setting up Neon needed steps only the owner can do. Reverted the three commits (Next.js API on Netlify DB/Blobs + sign-in, root netlify.toml, Neon switch) with `git revert`, so the work stays in history (96794a8, 0f0dfcd, 2b1df24) if it's ever wanted again.
+- Kept one thing from it: Next.js 15.1.6 → 15.5.29 (security fix flagged by Netlify's build log). `tsc` + standalone `next build` pass.
+- The live app stays the Mac one (`deploy/home/workout-logger.sh`, LaunchAgents, frontend 127.0.0.1:3100, backend 127.0.0.1:8100, data in `~/WorkoutLogger/data`). Tailscale serve turned off; open it on the Mac at http://127.0.0.1:3100.
+- Left behind for the owner to delete if wanted: the Netlify project `workout-logger-np` (empty, never deployed, has `APP_PASSWORD`), `frontend/.netlify/` (local test DB from `netlify dev`, now gitignored).
+
 ### 2026-11-29 (local), warm-up / cool-down and new workout sets (content)
 - `scripts/seed_workouts.py <api>` (idempotent): adds bodyweight exercises with Thai cues and free-exercise-db pictures, a 6-move dynamic **warm-up** (~3 min: march, arm circles, hip circles, torso twist, toe touches, inchworm) and a 6-stretch static **cool-down** (~5.5 min, 30 s per side: hamstring, quad, hip flexor, glute, shoulder, child's pose).
 - "7 นาทีทุกวัน" now = warm-up + the original 8 moves + cool-down (~16 min). New sets, each wrapped in the same warm-up/cool-down: "ลดพุง HIIT (คาร์ดิโอ + แกนกลาง)" (3 rounds × 5 moves, 30 s on / 15 s off, ~22 min; the description says spot reduction isn't a thing), "หน้าท้อง แกนกลางลำตัว" (~26 min), "Full body กล้ามเนื้อมัดใหญ่" (~31 min), "ขาและก้น (กล้ามเนื้อมัดใหญ่)" (~30 min). Reps rows use 3 sets with 30–45 s rest; estimates count 3 s per rep.
