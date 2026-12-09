@@ -1,3 +1,0 @@
-# Netlify: the app lives in frontend/ (settings in frontend/netlify.toml).
-[build]
-  base = "frontend"
