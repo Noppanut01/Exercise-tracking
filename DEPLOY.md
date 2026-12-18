@@ -1,7 +1,34 @@
 # Deploying Workout Logger
 
-**Current setup (2026-11-29): the owner's MacBook + Tailscale** (free; Railway's trial ran out).
+**Current setup (2026-12-18): Vercel + Turso + Vercel Blob**, with the owner's MacBook + Tailscale still running
+next to it. The two have **separate data**: Turso was copied from the Mac on 2026-12-18 22:06 (Bangkok); nothing syncs after that.
 The Railway instructions further down still work if you ever move to a paid host.
+
+## Vercel
+
+```
+Browser ──HTTPS──▶ Vercel (hnd1, Tokyo) Next.js: pages + /api/* ──▶ Turso `workout-logger` (aws-ap-northeast-1)
+          Basic Auth (APP_PASSWORD)                           └──▶ Vercel Blob `workout-logger-media` (private, hnd1)
+```
+
+- URL: https://workout-logger-bice.vercel.app. Sign in with any username and the password from the macOS Keychain:
+  `security find-generic-password -s "Workout Logger (Vercel)" -w`. To change it, set a new `APP_PASSWORD` with
+  `vercel env add APP_PASSWORD --environment production --sensitive --force` and redeploy.
+- Project `workout-logger` (team noppanut01s-projects): Root Directory `frontend`, function region `hnd1`, Node 26.x.
+- Deploys: GitHub is connected, so a push to `main` builds production. By hand from the repo root: `vercel deploy --prod`
+  (`.vercelignore` keeps `data/` and env files out of the upload). Pushes to other branches build previews, which have no
+  Turso variables, so their API doesn't work. Use production.
+- Environment variables (production): `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` (sensitive), `APP_PASSWORD` (sensitive),
+  `APP_TZ=Asia/Bangkok`, and `BLOB_READ_WRITE_TOKEN` (added by connecting the Blob store).
+- How the code picks a backend: `TURSO_DATABASE_URL` set → Turso, otherwise the local SQLite file. Blob credentials set →
+  Blob, otherwise `$DATABASE_DIR/media`. The Mac sets neither, so it's unchanged.
+- Rotating the Turso token: `turso db tokens invalidate workout-logger`, then `turso db tokens create workout-logger` into
+  `vercel env add TURSO_AUTH_TOKEN --environment production --sensitive --force` (pipe it via a shell variable; `vercel`
+  reads stdin before a slow command has written it) and redeploy.
+- Limits: Vercel caps a function's request and response at 4.5 MB. Picture uploads bigger than that fail on Vercel (the app
+  allows 8 MB), and `/api/backup` will fail once pictures pass ~4.5 MB in total (2.7 MB on 2026-12-18).
+- Backup: `/api/backup` builds the same zip as on the Mac (a SQLite file copied out of Turso + `media/` from Blob).
+  Turso also keeps its own point-in-time restore.
 
 ## Home: this Mac + Tailscale
 

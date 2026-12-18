@@ -35,40 +35,40 @@ export function toExercise(r: ExerciseRow): Exercise {
   };
 }
 
-export function listExercises(category?: string): Exercise[] {
+export async function listExercises(category?: string): Promise<Exercise[]> {
   const rows = category
-    ? all<ExerciseRow>(`SELECT ${EXERCISE_COLUMNS} FROM exercises e WHERE e.category = ? ORDER BY e.name`, toEnum(category))
-    : all<ExerciseRow>(`SELECT ${EXERCISE_COLUMNS} FROM exercises e ORDER BY e.name`);
+    ? await all<ExerciseRow>(`SELECT ${EXERCISE_COLUMNS} FROM exercises e WHERE e.category = ? ORDER BY e.name`, toEnum(category))
+    : await all<ExerciseRow>(`SELECT ${EXERCISE_COLUMNS} FROM exercises e ORDER BY e.name`);
   return rows.map(toExercise);
 }
 
-export function getExercise(id: string): Exercise {
-  const row = one<ExerciseRow>(`SELECT ${EXERCISE_COLUMNS} FROM exercises e WHERE e.id = ?`, id);
+export async function getExercise(id: string): Promise<Exercise> {
+  const row = await one<ExerciseRow>(`SELECT ${EXERCISE_COLUMNS} FROM exercises e WHERE e.id = ?`, id);
   if (!row) fail(404, "Exercise not found");
   return toExercise(row!);
 }
 
-const nameTaken = (name: string) => !!one(`SELECT id FROM exercises WHERE name = ?`, name);
+const nameTaken = async (name: string) => !!(await one(`SELECT id FROM exercises WHERE name = ?`, name));
 
-export function createExercise(data: { name: string; category: string; description?: string | null }): Exercise {
+export async function createExercise(data: { name: string; category: string; description?: string | null }): Promise<Exercise> {
   const id = crypto.randomUUID();
-  tx(() => {
-    if (nameTaken(data.name)) fail(409, `Exercise with name '${data.name}' already exists`);
-    run(`INSERT INTO exercises (id, name, category, description) VALUES (?, ?, ?, ?)`, id, data.name, toEnum(data.category), data.description);
+  await tx(async () => {
+    if (await nameTaken(data.name)) fail(409, `Exercise with name '${data.name}' already exists`);
+    await run(`INSERT INTO exercises (id, name, category, description) VALUES (?, ?, ?, ?)`, id, data.name, toEnum(data.category), data.description);
   });
-  return getExercise(id);
+  return await getExercise(id);
 }
 
 /** Fields left out stay as they are; `description: null` clears it. */
-export function updateExercise(id: string, data: { name?: string; category?: string; description?: string | null }): Exercise {
-  tx(() => {
-    const ex = getExercise(id);
-    if (data.name && data.name !== ex.name && nameTaken(data.name)) fail(409, `Exercise with name '${data.name}' already exists`);
-    if (data.name) run(`UPDATE exercises SET name = ? WHERE id = ?`, data.name, id);
-    if (data.category) run(`UPDATE exercises SET category = ? WHERE id = ?`, toEnum(data.category), id);
-    if (data.description !== undefined) run(`UPDATE exercises SET description = ? WHERE id = ?`, data.description, id);
+export async function updateExercise(id: string, data: { name?: string; category?: string; description?: string | null }): Promise<Exercise> {
+  await tx(async () => {
+    const ex = await getExercise(id);
+    if (data.name && data.name !== ex.name && await nameTaken(data.name)) fail(409, `Exercise with name '${data.name}' already exists`);
+    if (data.name) await run(`UPDATE exercises SET name = ? WHERE id = ?`, data.name, id);
+    if (data.category) await run(`UPDATE exercises SET category = ? WHERE id = ?`, toEnum(data.category), id);
+    if (data.description !== undefined) await run(`UPDATE exercises SET description = ? WHERE id = ?`, data.description, id);
   });
-  return getExercise(id);
+  return await getExercise(id);
 }
 
 /**
@@ -76,11 +76,11 @@ export function updateExercise(id: string, data: { name?: string; category?: str
  * their copied name and lose the link (ON DELETE SET NULL).
  */
 export async function deleteExercise(id: string): Promise<void> {
-  const ex = tx(() => {
-    const ex = getExercise(id);
-    run(`DELETE FROM set_exercises WHERE exercise_id = ?`, id);
-    run(`UPDATE activities SET exercise_id = NULL WHERE exercise_id = ?`, id);
-    run(`DELETE FROM exercises WHERE id = ?`, id);
+  const ex = await tx(async () => {
+    const ex = await getExercise(id);
+    await run(`DELETE FROM set_exercises WHERE exercise_id = ?`, id);
+    await run(`UPDATE activities SET exercise_id = NULL WHERE exercise_id = ?`, id);
+    await run(`DELETE FROM exercises WHERE id = ?`, id);
     return ex;
   });
   await deleteMedia(ex.images);
@@ -88,13 +88,13 @@ export async function deleteExercise(id: string): Promise<void> {
 
 /** Replace an exercise's pictures; old files are removed after the row is updated. */
 export async function replaceImages(id: string, files: string[], source: string | null): Promise<Exercise> {
-  const before = getExercise(id);
-  run(
+  const before = await getExercise(id);
+  await run(
     `UPDATE exercises SET image_files = ?, image_source = ? WHERE id = ?`,
     files.length ? JSON.stringify(files) : null,
     files.length ? source : null,
     id
   );
   await deleteMedia(before.images.filter((f) => !files.includes(f)));
-  return getExercise(id);
+  return await getExercise(id);
 }

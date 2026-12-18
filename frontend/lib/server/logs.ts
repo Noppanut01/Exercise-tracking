@@ -20,17 +20,17 @@ type ActivityRow = {
 const inList = (ids: string[]) => ids.map(() => "?").join(",");
 
 /** Attach completed sets and activities to log rows (two queries for any number of logs). */
-function hydrate(logs: LogRow[]): WorkoutLog[] {
+async function hydrate(logs: LogRow[]): Promise<WorkoutLog[]> {
   if (!logs.length) return [];
   const ids = logs.map((l) => l.id);
   // Same-time rows keep insertion order (rowid): a PUT writes the whole list in one instant.
-  const sets = all<LogSetRow>(
+  const sets = await all<LogSetRow>(
     `SELECT ls.id, ls.log_id, ls.set_id, s.name AS set_name, ls.completed_at, ls.notes
        FROM workout_log_sets ls JOIN sets s ON s.id = ls.set_id
       WHERE ls.log_id IN (${inList(ids)}) ORDER BY ls.completed_at, ls.rowid`,
     ...ids
   );
-  const acts = all<ActivityRow>(`SELECT * FROM activities WHERE log_id IN (${inList(ids)}) ORDER BY created_at, rowid`, ...ids);
+  const acts = await all<ActivityRow>(`SELECT * FROM activities WHERE log_id IN (${inList(ids)}) ORDER BY created_at, rowid`, ...ids);
   return logs.map((l) => ({
     id: l.id,
     date: l.date,
@@ -57,8 +57,8 @@ function hydrate(logs: LogRow[]): WorkoutLog[] {
   }));
 }
 
-export function listLogs(opts: { start?: string; end?: string; limit: number }): WorkoutLog[] {
-  const rows = all<LogRow>(
+export async function listLogs(opts: { start?: string; end?: string; limit: number }): Promise<WorkoutLog[]> {
+  const rows = await all<LogRow>(
     `SELECT * FROM workout_logs WHERE (? IS NULL OR date >= ?) AND (? IS NULL OR date <= ?) ORDER BY date DESC LIMIT ?`,
     opts.start,
     opts.start,
@@ -66,85 +66,85 @@ export function listLogs(opts: { start?: string; end?: string; limit: number }):
     opts.end,
     opts.limit
   );
-  return hydrate(rows);
+  return await hydrate(rows);
 }
 
 const findLog = (date: string) => one<LogRow>(`SELECT * FROM workout_logs WHERE date = ?`, date);
 
-export function getLog(date: string): WorkoutLog {
-  const row = findLog(date);
+export async function getLog(date: string): Promise<WorkoutLog> {
+  const row = await findLog(date);
   if (!row) fail(404, "No log found for this date");
-  return hydrate([row!])[0];
+  return (await hydrate([row!]))[0];
 }
 
 type SetEntry = { set_id: string; notes: string | null };
 
-function writeLogSets(logId: string, entries: SetEntry[]) {
+async function writeLogSets(logId: string, entries: SetEntry[]) {
   const ids = [...new Set(entries.map((e) => e.set_id))];
   if (ids.length) {
-    const found = one<{ n: number }>(`SELECT count(*) AS n FROM sets WHERE id IN (${inList(ids)})`, ...ids);
+    const found = await one<{ n: number }>(`SELECT count(*) AS n FROM sets WHERE id IN (${inList(ids)})`, ...ids);
     if (found!.n !== ids.length) fail(404, "One or more sets not found");
   }
-  run(`DELETE FROM workout_log_sets WHERE log_id = ?`, logId);
+  await run(`DELETE FROM workout_log_sets WHERE log_id = ?`, logId);
   for (const e of entries) {
-    run(`INSERT INTO workout_log_sets (id, log_id, set_id, notes) VALUES (?, ?, ?, ?)`, crypto.randomUUID(), logId, e.set_id, e.notes);
+    await run(`INSERT INTO workout_log_sets (id, log_id, set_id, notes) VALUES (?, ?, ?, ?)`, crypto.randomUUID(), logId, e.set_id, e.notes);
   }
 }
 
-export function createLog(data: { date: string; is_rest_day: boolean; rest_day_note: string | null; completed_sets: SetEntry[] }): WorkoutLog {
-  tx(() => {
-    if (findLog(data.date)) fail(409, `Log for ${data.date} already exists. Use PUT to update.`);
+export async function createLog(data: { date: string; is_rest_day: boolean; rest_day_note: string | null; completed_sets: SetEntry[] }): Promise<WorkoutLog> {
+  await tx(async () => {
+    if (await findLog(data.date)) fail(409, `Log for ${data.date} already exists. Use PUT to update.`);
     const id = crypto.randomUUID();
-    run(`INSERT INTO workout_logs (id, date, is_rest_day, rest_day_note) VALUES (?, ?, ?, ?)`, id, data.date, data.is_rest_day, data.rest_day_note);
-    writeLogSets(id, data.completed_sets);
+    await run(`INSERT INTO workout_logs (id, date, is_rest_day, rest_day_note) VALUES (?, ?, ?, ?)`, id, data.date, data.is_rest_day, data.rest_day_note);
+    await writeLogSets(id, data.completed_sets);
   });
-  return getLog(data.date);
+  return await getLog(data.date);
 }
 
 /** Partial update. completed_sets replaces the whole list; is_rest_day: true also clears activities. */
-export function updateLog(date: string, data: { is_rest_day?: boolean; rest_day_note?: string; completed_sets?: SetEntry[] }): WorkoutLog {
-  tx(() => {
-    const log = findLog(date);
+export async function updateLog(date: string, data: { is_rest_day?: boolean; rest_day_note?: string; completed_sets?: SetEntry[] }): Promise<WorkoutLog> {
+  await tx(async () => {
+    const log = await findLog(date);
     if (!log) fail(404, "No log found for this date");
     if (data.is_rest_day !== undefined) {
-      run(`UPDATE workout_logs SET is_rest_day = ? WHERE id = ?`, data.is_rest_day, log!.id);
+      await run(`UPDATE workout_logs SET is_rest_day = ? WHERE id = ?`, data.is_rest_day, log!.id);
       // A planned rest day has no activities (the day sheet confirms this first).
-      if (data.is_rest_day) run(`DELETE FROM activities WHERE log_id = ?`, log!.id);
+      if (data.is_rest_day) await run(`DELETE FROM activities WHERE log_id = ?`, log!.id);
     }
-    if (data.rest_day_note !== undefined) run(`UPDATE workout_logs SET rest_day_note = ? WHERE id = ?`, data.rest_day_note, log!.id);
-    if (data.completed_sets) writeLogSets(log!.id, data.completed_sets);
+    if (data.rest_day_note !== undefined) await run(`UPDATE workout_logs SET rest_day_note = ? WHERE id = ?`, data.rest_day_note, log!.id);
+    if (data.completed_sets) await writeLogSets(log!.id, data.completed_sets);
   });
-  return getLog(date);
+  return await getLog(date);
 }
 
-export function deleteLog(date: string) {
-  tx(() => {
-    const log = findLog(date);
+export async function deleteLog(date: string) {
+  await tx(async () => {
+    const log = await findLog(date);
     if (!log) fail(404, "No log found for this date");
-    run(`DELETE FROM workout_log_sets WHERE log_id = ?`, log!.id);
-    run(`DELETE FROM activities WHERE log_id = ?`, log!.id);
-    run(`DELETE FROM workout_logs WHERE id = ?`, log!.id);
+    await run(`DELETE FROM workout_log_sets WHERE log_id = ?`, log!.id);
+    await run(`DELETE FROM activities WHERE log_id = ?`, log!.id);
+    await run(`DELETE FROM workout_logs WHERE id = ?`, log!.id);
   });
 }
 
 // ---------- Activities (logged by hand) ----------
 
-export function addActivity(
+export async function addActivity(
   date: string,
   data: { exercise_id: string; duration_minutes: number; distance_km: number | null; notes: string | null }
-): WorkoutLog {
-  tx(() => {
-    const ex = one<{ id: string; name: string; category: string }>(`SELECT id, name, category FROM exercises WHERE id = ?`, data.exercise_id);
+): Promise<WorkoutLog> {
+  await tx(async () => {
+    const ex = await one<{ id: string; name: string; category: string }>(`SELECT id, name, category FROM exercises WHERE id = ?`, data.exercise_id);
     if (!ex) fail(404, "Exercise not found");
-    let log = findLog(date);
+    let log = await findLog(date);
     if (!log) {
-      run(`INSERT INTO workout_logs (id, date, is_rest_day) VALUES (?, ?, 0)`, crypto.randomUUID(), date);
-      log = findLog(date);
+      await run(`INSERT INTO workout_logs (id, date, is_rest_day) VALUES (?, ?, 0)`, crypto.randomUUID(), date);
+      log = await findLog(date);
     } else if (log.is_rest_day) {
       // Doing something on a planned rest day makes it a workout day.
-      run(`UPDATE workout_logs SET is_rest_day = 0 WHERE id = ?`, log.id);
+      await run(`UPDATE workout_logs SET is_rest_day = 0 WHERE id = ?`, log.id);
     }
-    run(
+    await run(
       `INSERT INTO activities (id, log_id, exercise_id, exercise_name, category, duration_seconds, distance_km, notes)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       crypto.randomUUID(),
@@ -157,25 +157,25 @@ export function addActivity(
       data.notes?.trim() || null
     );
   });
-  return getLog(date);
+  return await getLog(date);
 }
 
 /** Remove an activity. If the day is left with nothing, its log goes too (null is returned). */
-export function removeActivity(date: string, activityId: string): WorkoutLog | null {
-  return tx(() => {
-    const log = findLog(date);
-    if (!log || !run(`DELETE FROM activities WHERE id = ? AND log_id = ?`, activityId, log.id)) fail(404, "Activity not found");
-    const left = one<{ sets: number; acts: number }>(
+export async function removeActivity(date: string, activityId: string): Promise<WorkoutLog | null> {
+  return tx(async () => {
+    const log = await findLog(date);
+    if (!log || !await run(`DELETE FROM activities WHERE id = ? AND log_id = ?`, activityId, log.id)) fail(404, "Activity not found");
+    const left = (await one<{ sets: number; acts: number }>(
       `SELECT (SELECT count(*) FROM workout_log_sets WHERE log_id = ?) AS sets,
               (SELECT count(*) FROM activities WHERE log_id = ?) AS acts`,
       log!.id,
       log!.id
-    )!;
+    ))!;
     if (!log!.is_rest_day && left.sets === 0 && left.acts === 0) {
-      run(`DELETE FROM workout_logs WHERE id = ?`, log!.id);
+      await run(`DELETE FROM workout_logs WHERE id = ?`, log!.id);
       return null;
     }
-    return getLog(date);
+    return await getLog(date);
   });
 }
 
@@ -210,20 +210,22 @@ export function calculateStreaks(days: DayRow[], todayIso: string): [number, num
   return [running, longest];
 }
 
-export function getStats(): WorkoutStats {
-  const days = all<DayRow>(
+export async function getStats(): Promise<WorkoutStats> {
+  const days = await all<DayRow>(
     `SELECT l.date, l.is_rest_day,
             (SELECT count(*) FROM workout_log_sets s WHERE s.log_id = l.id) AS sets,
             (SELECT count(*) FROM activities a WHERE a.log_id = l.id) AS acts
        FROM workout_logs l ORDER BY l.date`
   );
-  const totals = one<{ log_sets: number; sets: number }>(
+  const totals = (await one<{ log_sets: number; sets: number }>(
     `SELECT (SELECT count(*) FROM workout_log_sets) AS log_sets, (SELECT count(*) FROM sets) AS sets`
-  )!;
-  const mostUsed = all<{ set_name: string; count: number }>(
-    `SELECT s.name AS set_name, count(ls.id) AS count
-       FROM sets s JOIN workout_log_sets ls ON ls.set_id = s.id
-      GROUP BY s.id ORDER BY count(ls.id) DESC LIMIT 5`
+  ))!;
+  const mostUsed = (
+    await all<{ set_name: string; count: number }>(
+      `SELECT s.name AS set_name, count(ls.id) AS count
+         FROM sets s JOIN workout_log_sets ls ON ls.set_id = s.id
+        GROUP BY s.id ORDER BY count(ls.id) DESC LIMIT 5`
+    )
   ).map((r) => ({ set_name: r.set_name, count: r.count }));
   const t = today();
   const workoutDays = days.filter(isWorkoutDay);

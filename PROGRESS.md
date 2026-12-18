@@ -7,7 +7,7 @@ Newest entries go at the top of the log. Keep "Next up" current.
 
 | Area | Status |
 |------|--------|
-| API (exercises, sets, logs, stats) | ✅ Next.js route handlers on SQLite (moved from FastAPI 2026-12-18); same JSON as before, checked call by call |
+| API (exercises, sets, logs, stats) | ✅ Next.js route handlers (moved from FastAPI 2026-12-18); same JSON as before, checked call by call. Database: local SQLite file or Turso (`TURSO_DATABASE_URL`); pictures: local folder or Vercel Blob |
 | Streak logic (lenient mode) | ✅ Done, tested 5 scenarios plus an end-to-end API check |
 | Frontend scaffold (Next 15, Tailwind, API client, types) | ✅ Done, `tsc` and `npm run build` pass |
 | Design system (`design-system/`) wired into frontend | ✅ Tokens, Tailwind theme, fonts, `<Icon>`, primitives in `components/ui/`, AppShell (tab bar / top nav) |
@@ -18,10 +18,12 @@ Newest entries go at the top of the log. Keep "Next up" current.
 | History page `/history` (calendar + log a day) | ✅ Month calendar with streak chain, legend, month totals; day sheet to switch Workout/Rest, add/remove sets, rest note, clear a day |
 | Exercise pictures | ✅ Upload your own (photo/GIF) or pick from free-exercise-db; thumbnails in lists, picture shown right away in the session (small 160px timer beside it), Next-card thumbnail |
 | Hand-logged activities | ✅ "Log activity" on the Today card (run, badminton…): pick or create an exercise, time, optional km, note. Counts as a workout day |
-| Deployment | ✅ Running on the owner's MacBook (`deploy/home/workout-logger.sh`, LaunchAgents, 127.0.0.1:3100). ✅ Next.js-only version (95d8762) live since 2026-12-18; old backend LaunchAgent removed, port 8100 free. ✅ Tailscale serve on (HTTPS, tailnet only). ⏳ Phone not in the tailnet yet. Railway trial expired (configs kept) |
+| Deployment (Vercel) | ✅ https://workout-logger-bice.vercel.app since 2026-12-18: Turso `workout-logger`, private Blob `workout-logger-media`, functions in hnd1, password (Keychain "Workout Logger (Vercel)"). Push to `main` deploys. Data copied from the Mac once; the two don't sync |
+| Deployment (Mac) | ✅ Running on the owner's MacBook (`deploy/home/workout-logger.sh`, LaunchAgents, 127.0.0.1:3100). ✅ Next.js-only version (95d8762) live since 2026-12-18; old backend LaunchAgent removed, port 8100 free. ✅ Tailscale serve on (HTTPS, tailnet only). ⏳ Phone not in the tailnet yet. Railway trial expired (configs kept) |
 | Automated tests | ⏳ None |
 
 ## Next up (in order)
+0. **Owner:** decide which copy is the real one from now on (Vercel or the Mac). They don't sync; anything logged on the Mac after 2026-12-18 22:06 isn't on Vercel. If it's Vercel, stop the Mac app (`deploy/home/workout-logger.sh uninstall`, keeps the data).
 1. **Owner:** sign in to Tailscale on the phone (same account), open the `https://<mac>.<tailnet>.ts.net` URL, Add to Home Screen.
 2. Then on the phone: run a session, log an activity, download `/api/backup` once.
 
@@ -37,12 +39,24 @@ Newest entries go at the top of the log. Keep "Next up" current.
 - `rest_seconds` column default (60) still fills in when a Time exercise sends null. Harmless: nothing reads it for Time.
 - No root `README.md` or `frontend/README.md` (deploy steps are in `DEPLOY.md`).
 - Validation errors (422) now return `detail` as one sentence, not FastAPI's list of objects. The UI validates before sending, so this isn't visible.
+- Vercel caps request/response bodies at 4.5 MB: uploads between 4.5 and 8 MB fail there, and `/api/backup` will fail once pictures total more than ~4.5 MB (2.7 MB now). Fix later by uploading straight to Blob from the browser and streaming the backup (or backing up from the CLI).
+- Vercel preview deployments (non-`main` branches) have no Turso variables, so their API errors. Only production is set up.
 - No restore button for backups; restoring means replacing `/data/workout.db` on the volume.
 - Docker images weren't built locally (Docker wasn't running). The standalone Next build and the proxy/password were tested; the first Railway build is the real check of the Dockerfiles.
 - History loads every log (`GET /logs?limit=5000`) to compute "streak day N" per day. Fine for one user; page it by month if it ever gets slow.
 - The day note on History is the rest-day note only (`rest_day_note`). Workout days have per-set notes (set from the session), shown read-only in the day sheet.
 
 ## Log
+
+### 2026-12-18 (local), moved to Vercel + Turso + Vercel Blob
+- `lib/server/db.ts` is async now, with two backends: Turso over HTTP (`@libsql/client/web`) when `TURSO_DATABASE_URL` is set, else the local `node:sqlite` file as before. `tx(async () => …)` uses AsyncLocalStorage so every query inside joins the transaction; on the local file, other requests wait while a transaction is open (one shared connection). All of `logs.ts`, `sets.ts`, `exercises.ts` just gained `await`s. Logic, SQL and JSON unchanged.
+- `lib/server/media.ts`: private Vercel Blob (`media/<name>`, same names) when Blob is connected, else the folder. `/api/media/[name]` still serves them, so pictures stay behind the password. Backup copies Turso into a SQLite file (`snapshot`) and reads pictures from Blob.
+- Data: Turso database `workout-logger` created from a `sqlite3 .backup` of `~/WorkoutLogger/data/workout.db` taken 22:06 (`turso db create --from-file`, so rowids and order are kept): 34 exercises, 6 sets, 105 set items, 9 logs, 3 completed sets, 7 activities. All 52 pictures copied to Blob with `vercel env run -- env BLOB_STORE_ID=store_vAtzg7YGciCUZ8iK vercel blob put … --access private --pathname media/<name>`.
+- Vercel project `workout-logger`: Root Directory `frontend` (the build needs `design-system/`), function region `hnd1` (set in project settings; `vercel.json` regions in `frontend/` weren't picked up by CLI deploys from the root). `vercel link` connected the GitHub repo.
+- Checked: the same 106 GETs (every list, set, day, 5 exercises, every picture byte for byte) are identical on the Mac, on local mode, on Turso mode and on production; 25 write checks (CRUD, 409s, rollback, rest day clears activities, activity on rest day, empty day removed, upload/read/delete picture, backup) and 12 parallel activity writes pass on local, Turso and production. Stats/streak equal (current 0, longest 6, 7 workouts). About 0.25–0.3 s per API call from Bangkok.
+- Gotchas: `vercel link` writes `frontend/.env.local` with secrets (and `vercel blob create-store` adds the Blob token to it), which would switch local dev to Blob. It was deleted; don't `vercel env pull` into `frontend/`. The Blob CLI wants `BLOB_STORE_ID` alongside the OIDC token `vercel env run` provides. `vercel env add` reads stdin immediately, so pipe from a variable.
+- Not changed: the Mac app keeps running the 2026-12-18 Next.js version on `~/WorkoutLogger/data` (no `update` run). Running `update` later is safe: without Turso/Blob variables it uses the local file and folder (tested against a copy of the live data).
+
 
 ### 2026-12-18 (local), deployed the Next.js-only app
 - Merged into `main` and ran `deploy/home/workout-logger.sh update`. Live data checked after the deploy: 9 logs, 7 activities, stats as before.

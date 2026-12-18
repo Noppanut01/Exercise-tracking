@@ -41,3 +41,6 @@ data/media/
 
 # Netlify CLI local state (holds local test databases; keep out of git)
 .netlify/
+
+# Vercel CLI link
+.vercel

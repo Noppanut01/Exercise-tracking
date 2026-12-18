@@ -21,18 +21,18 @@ The full product spec is in `CONTEXT.md`. The design system lives in `design-sys
   - Time-based exercise: a 3-second **Get ready** countdown first (owner, 2026-11-29), then the countdown starts **automatically** and moves on by itself when done. A **Restart** button starts that exercise over (get-ready included).
   - Reps-based exercise: the user taps **Done** after each set. Rest then counts down automatically, and the user taps to **start the next set**. Never auto-advance a reps exercise.
   - Rest periods always count down automatically.
-- No auth, single user, SQLite.
+- No accounts, single user, SQLite (a local file on the Mac, Turso on Vercel). One shared password (`APP_PASSWORD`) on Vercel.
 - The owner communicates in Thai. Reply in Thai unless asked otherwise.
 
 ## Stack and layout
 - `frontend/`: Next.js 15 (App Router) + React 19 + TypeScript + Tailwind 3
   - One Next.js app serves the pages **and** the API (the FastAPI backend was moved here on 2026-12-18; same paths and JSON).
   - `app/api/**/route.ts`: thin route handlers (`exercises`, `sets`, `logs` incl. `logs/stats/summary` and `logs/[date]/activities`, `media/[name]`, `library/search`, `backup`, `health`). Logic lives in `lib/server/`.
-  - `lib/server/db.ts`: SQLite through Node's built-in `node:sqlite` (Node 22.16+; no native packages). File is `$DATABASE_DIR/workout.db`; the default `../data` resolves to `<repo>/data` when run from `frontend/`. Gitignored. Keeps SQLAlchemy's on-disk format: enums stored by NAME (`STRENGTH`, `REPS`), timestamps as UTC `CURRENT_TIMESTAMP`, foreign keys not enforced, so deletes cascade in code. Transactions (`tx`) must stay synchronous.
+  - `lib/server/db.ts`: one async API (`all`, `one`, `run`, `tx`, `snapshot`) over two backends. With `TURSO_DATABASE_URL` (+ `TURSO_AUTH_TOKEN`) it talks to Turso over HTTP (`@libsql/client/web`, as Kept does); otherwise it opens `$DATABASE_DIR/workout.db` with Node's built-in `node:sqlite` (Node 22.16+); the default `../data` resolves to `<repo>/data` when run from `frontend/`. Gitignored. Keeps SQLAlchemy's on-disk format: enums stored by NAME (`STRENGTH`, `REPS`), timestamps as UTC `CURRENT_TIMESTAMP`, foreign keys not enforced, so deletes cascade in code. Every query is `await`ed; inside `tx(async () => …)` all queries join that transaction (AsyncLocalStorage), so helpers like `findLog` need no extra argument.
   - Tables: exercises, sets, set_exercises, workout_logs, workout_log_sets, activities (hand-logged: `POST/DELETE /logs/{date}/activities`; copies the exercise name; making a day a rest day clears them).
   - "Today" (streaks, stats) comes from `lib/server/clock.ts` (`APP_TZ`, default `Asia/Bangkok`). Never use the server's local date: servers run on UTC.
   - `GET /api/backup` downloads a zip: SQLite snapshot + `media/` (`lib/server/backup.ts`).
-  - Exercise pictures (`lib/server/media.ts`, `lib/server/library.ts`): files in `$DATABASE_DIR/media`, listed in `exercises.image_files` (JSON). Sources: your upload (magic-byte checked, ≤8 MB) or a copy of a free-exercise-db entry (`GET /library/search`, `POST /exercises/{id}/image/library`). Two or more frames play as an animation in `ui/ExerciseImage`.
+  - Exercise pictures (`lib/server/media.ts`, `lib/server/library.ts`): files in `$DATABASE_DIR/media`, or in the private Vercel Blob store `workout-logger-media` under `media/<name>` when Blob is connected (`BLOB_READ_WRITE_TOKEN`/`BLOB_STORE_ID`); listed by name in `exercises.image_files` (JSON) and always served through `/api/media/[name]`. Sources: your upload (magic-byte checked, ≤8 MB) or a copy of a free-exercise-db entry (`GET /library/search`, `POST /exercises/{id}/image/library`). Two or more frames play as an animation in `ui/ExerciseImage`.
   - `lib/api.ts`: typed API client. It calls `/api/...` on the same origin.
   - `middleware.ts`: one password (Basic Auth) when `APP_PASSWORD` is set; off in local dev. `/healthz` stays public.
   - `types/index.ts` describes the API's JSON. Keep it in sync with `lib/server/` when changing the API.
@@ -99,7 +99,11 @@ If anything here conflicts with your defaults or with an older pattern in the co
 Do not read or edit `.env*`, `appsettings*.json`, `web.config` or any config containing secrets. Ask the owner if you need a value from them.
 
 ## Deploy
-The live app runs on the owner's MacBook (LaunchAgents) and is reached over Tailscale; see `DEPLOY.md`. To ship: merge into `main`, then run `deploy/home/workout-logger.sh update`. Real data is `~/WorkoutLogger/data` (never the dev `data/`). Railway configs remain as a paid alternative.
+Two live copies, each with its **own** data (see `DEPLOY.md`):
+- **Vercel** (since 2026-12-18): https://workout-logger-bice.vercel.app, project `workout-logger` (Root Directory `frontend`, functions in `hnd1`), Turso database `workout-logger`, Blob store `workout-logger-media`. GitHub is connected: a push to `main` deploys production. Password in the owner's macOS Keychain, item "Workout Logger (Vercel)".
+- **The owner's MacBook** (LaunchAgents, Tailscale): `deploy/home/workout-logger.sh update` after merging into `main`. Real data is `~/WorkoutLogger/data` (never the dev `data/`).
+
+Railway configs remain as a paid alternative.
 
 ## Run locally
 ```bash

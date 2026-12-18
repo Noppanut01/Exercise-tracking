@@ -53,12 +53,12 @@ export function estimateSeconds(items: SeRow[]): number {
 // Ties in "order" keep insertion order (rowid), as the ORM's relationship did.
 const SE_ORDER = `se."order", se.rowid`;
 
-export function listSets(): WorkoutSetSummary[] {
-  const sets = all<SetRow>(`SELECT * FROM sets ORDER BY name`);
-  const items = all<SeRow & { category: string | null }>(
+export async function listSets(): Promise<WorkoutSetSummary[]> {
+  const sets = await all<SetRow>(`SELECT * FROM sets ORDER BY name`);
+  const items = await all<SeRow & { category: string | null }>(
     `SELECT se.*, e.category FROM set_exercises se LEFT JOIN exercises e ON e.id = se.exercise_id ORDER BY ${SE_ORDER}`
   );
-  const done = all<{ set_id: string; n: number }>(`SELECT set_id, count(*) AS n FROM workout_log_sets GROUP BY set_id`);
+  const done = await all<{ set_id: string; n: number }>(`SELECT set_id, count(*) AS n FROM workout_log_sets GROUP BY set_id`);
   const timesDone = new Map(done.map((d) => [d.set_id, d.n]));
   return sets.map((s) => {
     const mine = items.filter((i) => i.set_id === s.id);
@@ -81,13 +81,13 @@ export function listSets(): WorkoutSetSummary[] {
   });
 }
 
-export function getSet(id: string): WorkoutSet {
-  const s = one<SetRow>(`SELECT * FROM sets WHERE id = ?`, id);
+export async function getSet(id: string): Promise<WorkoutSet> {
+  const s = await one<SetRow>(`SELECT * FROM sets WHERE id = ?`, id);
   if (!s) fail(404, "Set not found");
-  const rows = all<SeRow>(`SELECT se.* FROM set_exercises se WHERE se.set_id = ? ORDER BY ${SE_ORDER}`, id);
+  const rows = await all<SeRow>(`SELECT se.* FROM set_exercises se WHERE se.set_id = ? ORDER BY ${SE_ORDER}`, id);
   const ids = [...new Set(rows.map((r) => r.exercise_id))];
   const exercises = new Map(
-    all<ExerciseRow>(`SELECT ${EXERCISE_COLUMNS} FROM exercises e WHERE e.id IN (${ids.map(() => "?").join(",") || "NULL"})`, ...ids).map(
+    (await all<ExerciseRow>(`SELECT ${EXERCISE_COLUMNS} FROM exercises e WHERE e.id IN (${ids.map(() => "?").join(",") || "NULL"})`, ...ids)).map(
       (e) => [e.id, toExercise(e)]
     )
   );
@@ -133,15 +133,15 @@ export function parseSetExercise(o: Record<string, unknown>): SetExerciseInput {
   };
 }
 
-function writeExercises(setId: string, items: SetExerciseInput[]) {
+async function writeExercises(setId: string, items: SetExerciseInput[]) {
   const ids = [...new Set(items.map((i) => i.exercise_id))];
   if (ids.length) {
-    const found = one<{ n: number }>(`SELECT count(*) AS n FROM exercises WHERE id IN (${ids.map(() => "?").join(",")})`, ...ids);
+    const found = await one<{ n: number }>(`SELECT count(*) AS n FROM exercises WHERE id IN (${ids.map(() => "?").join(",")})`, ...ids);
     if (found!.n !== ids.length) fail(404, "One or more exercises not found");
   }
-  run(`DELETE FROM set_exercises WHERE set_id = ?`, setId);
+  await run(`DELETE FROM set_exercises WHERE set_id = ?`, setId);
   for (const i of items) {
-    run(
+    await run(
       `INSERT INTO set_exercises (id, set_id, exercise_id, "order", type, reps, sets, duration_seconds, rest_seconds, rest_after_seconds, notes)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       crypto.randomUUID(),
@@ -159,43 +159,43 @@ function writeExercises(setId: string, items: SetExerciseInput[]) {
   }
 }
 
-const nameTaken = (name: string) => !!one(`SELECT id FROM sets WHERE name = ?`, name);
+const nameTaken = async (name: string) => !!(await one(`SELECT id FROM sets WHERE name = ?`, name));
 
-export function createSet(data: { name: string; description?: string | null; exercises: SetExerciseInput[] }): WorkoutSet {
+export async function createSet(data: { name: string; description?: string | null; exercises: SetExerciseInput[] }): Promise<WorkoutSet> {
   const id = crypto.randomUUID();
-  tx(() => {
-    if (nameTaken(data.name)) fail(409, `Set with name '${data.name}' already exists`);
-    run(`INSERT INTO sets (id, name, description) VALUES (?, ?, ?)`, id, data.name, data.description);
-    writeExercises(id, data.exercises);
+  await tx(async () => {
+    if (await nameTaken(data.name)) fail(409, `Set with name '${data.name}' already exists`);
+    await run(`INSERT INTO sets (id, name, description) VALUES (?, ?, ?)`, id, data.name, data.description);
+    await writeExercises(id, data.exercises);
   });
-  return getSet(id);
+  return await getSet(id);
 }
 
 /**
  * Partial update; `exercises` replaces the whole list. updated_at moves only when the name or
  * description really changes (the ORM's onupdate fired only for a changed row).
  */
-export function updateSet(id: string, data: { name?: string; description?: string; exercises?: SetExerciseInput[] }): WorkoutSet {
-  tx(() => {
-    const s = one<SetRow>(`SELECT * FROM sets WHERE id = ?`, id);
+export async function updateSet(id: string, data: { name?: string; description?: string; exercises?: SetExerciseInput[] }): Promise<WorkoutSet> {
+  await tx(async () => {
+    const s = await one<SetRow>(`SELECT * FROM sets WHERE id = ?`, id);
     if (!s) fail(404, "Set not found");
-    if (data.name && data.name !== s!.name && nameTaken(data.name)) fail(409, `Set with name '${data.name}' already exists`);
+    if (data.name && data.name !== s!.name && await nameTaken(data.name)) fail(409, `Set with name '${data.name}' already exists`);
     const name = data.name ?? s!.name;
     const description = data.description ?? s!.description;
     if (name !== s!.name || description !== s!.description) {
-      run(`UPDATE sets SET name = ?, description = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`, name, description, id);
+      await run(`UPDATE sets SET name = ?, description = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`, name, description, id);
     }
-    if (data.exercises) writeExercises(id, data.exercises);
+    if (data.exercises) await writeExercises(id, data.exercises);
   });
-  return getSet(id);
+  return await getSet(id);
 }
 
 /** Also deletes its rows in the set and in past days' logs (the ORM cascade did this). */
-export function deleteSet(id: string) {
-  tx(() => {
-    if (!one(`SELECT id FROM sets WHERE id = ?`, id)) fail(404, "Set not found");
-    run(`DELETE FROM set_exercises WHERE set_id = ?`, id);
-    run(`DELETE FROM workout_log_sets WHERE set_id = ?`, id);
-    run(`DELETE FROM sets WHERE id = ?`, id);
+export async function deleteSet(id: string) {
+  await tx(async () => {
+    if (!await one(`SELECT id FROM sets WHERE id = ?`, id)) fail(404, "Set not found");
+    await run(`DELETE FROM set_exercises WHERE set_id = ?`, id);
+    await run(`DELETE FROM workout_log_sets WHERE set_id = ?`, id);
+    await run(`DELETE FROM sets WHERE id = ?`, id);
   });
 }

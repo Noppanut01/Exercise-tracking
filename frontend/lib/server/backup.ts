@@ -3,19 +3,20 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import zlib from "node:zlib";
-import { connection } from "./db";
-import { listMedia, MEDIA_DIR } from "./media";
+import { snapshot } from "./db";
+import { getMedia, listMedia } from "./media";
 
-const sqlite = process.getBuiltinModule("node:sqlite") as typeof import("node:sqlite");
-
-/** workout.db (snapshot via SQLite's backup API, safe while the app runs) + media/. */
+/** workout.db (a consistent SQLite copy, from the local file or from Turso) + media/. */
 export async function buildBackup(): Promise<Buffer> {
   const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "workout-backup-"));
   try {
     const dbCopy = path.join(tmp, "workout.db");
-    await sqlite.backup(connection(), dbCopy);
+    await snapshot(dbCopy);
     const entries: [string, Buffer][] = [["workout.db", await fs.readFile(dbCopy)]];
-    for (const name of await listMedia()) entries.push([`media/${name}`, await fs.readFile(path.join(MEDIA_DIR, name))]);
+    for (const name of await listMedia()) {
+      const data = await getMedia(name);
+      if (data) entries.push([`media/${name}`, data]);
+    }
     return zip(entries);
   } finally {
     await fs.rm(tmp, { recursive: true, force: true });

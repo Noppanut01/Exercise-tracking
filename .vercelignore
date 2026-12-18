@@ -1,0 +1,12 @@
+# Uploaded by `vercel deploy` from the repo root (the project's Root Directory is frontend/).
+data
+.env*
+**/.env*
+.claude
+**/.netlify
+**/node_modules
+**/.next
+*.tsbuildinfo
+**/*.tsbuildinfo
+deploy
+scripts
