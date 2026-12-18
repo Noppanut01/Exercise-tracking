@@ -24,7 +24,7 @@ COPY --from=build /repo/frontend/.next/standalone ./
 COPY --from=build /repo/frontend/public ./public
 COPY --from=build /repo/frontend/.next/static ./.next/static
 # workout.db + media/ live in DATABASE_DIR: mount a volume there. Runs as root so it can write
-# to a freshly mounted volume. Other runtime env: APP_TZ, APP_PASSWORD.
+# to a freshly mounted volume. Other runtime env: APP_TZ. Create the sign-in account once with npm run create-user.
 ENV DATABASE_DIR=/data \
     APP_TZ=Asia/Bangkok
 EXPOSE 3000

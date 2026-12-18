@@ -23,6 +23,13 @@ import type {
 // Workout Logger instance (that one then needs CORS for this origin).
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "/api";
 
+/** A missing or expired session sends you to the login page (except on the auth calls themselves). */
+function signInAgainOn401(res: Response, endpoint: string) {
+  if (res.status === 401 && !endpoint.startsWith("/auth/") && typeof window !== "undefined") {
+    window.location.href = "/login";
+  }
+}
+
 class APIClient {
   private baseURL: string;
 
@@ -44,6 +51,7 @@ class APIClient {
     });
 
     if (!response.ok) {
+      signInAgainOn401(response, endpoint);
       const error = await response.json().catch(() => ({
         detail: response.statusText,
       }));
@@ -112,6 +120,7 @@ class APIClient {
     // No JSON Content-Type here: the browser sets the multipart boundary.
     const res = await fetch(`${this.baseURL}/exercises/${exerciseId}/image`, { method: "POST", body });
     if (!res.ok) {
+      signInAgainOn401(res, "/exercises");
       const err = await res.json().catch(() => ({ detail: res.statusText }));
       throw new Error(err.detail || `HTTP ${res.status}`);
     }
@@ -207,6 +216,16 @@ class APIClient {
 
   async getStats(): Promise<WorkoutStats> {
     return this.request<WorkoutStats>("/logs/stats/summary");
+  }
+
+  // ==================== Sign in ====================
+
+  async login(username: string, password: string): Promise<{ user: { id: number; username: string } }> {
+    return this.request("/auth/login", { method: "POST", body: JSON.stringify({ username, password }) });
+  }
+
+  async logout(): Promise<void> {
+    await this.request("/auth/logout", { method: "POST" });
   }
 
   // ==================== Health ====================

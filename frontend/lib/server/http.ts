@@ -1,4 +1,5 @@
 /** Small helpers shared by the API route handlers. Error bodies keep the shape the frontend reads: {"detail": "..."}. */
+import { getCurrentUser } from "./auth";
 
 export class HttpError extends Error {
   constructor(public status: number, public detail: string) {
@@ -12,10 +13,14 @@ export const fail = (status: number, detail: string): never => {
   throw new HttpError(status, detail);
 };
 
-/** Wrap a handler: HttpError → its status, anything else → 500 (logged). */
-export function route<A extends unknown[]>(handler: (...args: A) => Promise<Response>) {
+/**
+ * Wrap a handler: only a signed-in user gets through (unless `public`), HttpError → its status,
+ * anything else → 500 (logged).
+ */
+export function route<A extends unknown[]>(handler: (...args: A) => Promise<Response>, opts: { public?: boolean } = {}) {
   return async (...args: A): Promise<Response> => {
     try {
+      if (!opts.public && !(await getCurrentUser())) fail(401, "Sign in to continue.");
       return await handler(...args);
     } catch (e) {
       if (e instanceof HttpError) return json({ detail: e.detail }, e.status);

@@ -35,6 +35,11 @@ export default function HomePage() {
   const today = localISODate();
   const strip = lastNDates(STRIP_DAYS);
 
+  const signOut = async () => {
+    await api.logout().catch(() => {});
+    window.location.href = "/login";
+  };
+
   const load = useCallback(async () => {
     try {
       setLoading(true);
@@ -208,6 +213,9 @@ export default function HomePage() {
               </Button>
               <Button href="/history" variant="secondary" size="sm" icon="calendar">
                 History
+              </Button>
+              <Button variant="ghost" size="sm" onClick={signOut}>
+                Sign out
               </Button>
             </nav>
           </>

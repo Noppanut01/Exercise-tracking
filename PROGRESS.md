@@ -18,11 +18,12 @@ Newest entries go at the top of the log. Keep "Next up" current.
 | History page `/history` (calendar + log a day) | ✅ Month calendar with streak chain, legend, month totals; day sheet to switch Workout/Rest, add/remove sets, rest note, clear a day |
 | Exercise pictures | ✅ Upload your own (photo/GIF) or pick from free-exercise-db; thumbnails in lists, picture shown right away in the session (small 160px timer beside it), Next-card thumbnail |
 | Hand-logged activities | ✅ "Log activity" on the Today card (run, badminton…): pick or create an exercise, time, optional km, note. Counts as a workout day |
-| Deployment (Vercel) | ✅ https://workout-logger-bice.vercel.app since 2026-12-18: Turso `workout-logger`, private Blob `workout-logger-media`, functions in hnd1, password (Keychain "Workout Logger (Vercel)"). Push to `main` deploys. Data copied from the Mac once; the two don't sync |
+| Deployment (Vercel) | ✅ https://workout-logger-bice.vercel.app since 2026-12-18: Turso `workout-logger`, private Blob `workout-logger-media`, functions in hnd1, sign-in page with one account in Turso (like Kept). Push to `main` deploys. Data copied from the Mac once; the two don't sync |
 | Deployment (Mac) | ✅ Running on the owner's MacBook (`deploy/home/workout-logger.sh`, LaunchAgents, 127.0.0.1:3100). ✅ Next.js-only version (95d8762) live since 2026-12-18; old backend LaunchAgent removed, port 8100 free. ✅ Tailscale serve on (HTTPS, tailnet only). ⏳ Phone not in the tailnet yet. Railway trial expired (configs kept) |
 | Automated tests | ⏳ None |
 
 ## Next up (in order)
+0. **Owner:** create the sign-in account on Vercel's database (you type the username and password; see DEPLOY.md → Vercel). Until then the Vercel app shows the sign-in page and nothing gets in. Also run `npm run create-user` in `frontend/` once for local dev, and on the Mac when you next run `update` (DEPLOY.md → Home).
 0. **Owner:** decide which copy is the real one from now on (Vercel or the Mac). They don't sync; anything logged on the Mac after 2026-12-18 22:06 isn't on Vercel. If it's Vercel, stop the Mac app (`deploy/home/workout-logger.sh uninstall`, keeps the data).
 1. **Owner:** sign in to Tailscale on the phone (same account), open the `https://<mac>.<tailnet>.ts.net` URL, Add to Home Screen.
 2. Then on the phone: run a session, log an activity, download `/api/backup` once.
@@ -47,6 +48,15 @@ Newest entries go at the top of the log. Keep "Next up" current.
 - The day note on History is the rest-day note only (`rest_day_note`). Workout days have per-set notes (set from the session), shown read-only in the day sheet.
 
 ## Log
+
+### 2026-12-18 (local), sign-in page like Kept's (replaces APP_PASSWORD)
+- Same design as Kept: `users` (scrypt hash) and `sessions` (id = SHA-256 of the cookie token, 30 days) tables, added to the schema with CREATE TABLE IF NOT EXISTS (Turso and the local file get them on first use). `POST /api/auth/login` (same error and timing for an unknown user, via a dummy hash), `/logout`, `GET /me`. `scripts/create-user.mts` (`npm run create-user`, plain Node type stripping, Node 22.18+) asks for the username and the password twice, hidden; refuses a second account.
+- Enforcement: the middleware redirects pages without the cookie to `/login` and 401s the API; every API route checks the session in the database in `route()` (`{ public: true }` for login/logout/me/health). The client sends you to `/login` on any 401. The login page bounces a signed-in user to `/`.
+- UI: `/login` (no AppShell) built only from Input, Button and ErrorBanner on a raised card (`max-w-dialog`, `rounded-xl`, `p-5`, `shadow-1`), with the AppShell wordmark. There's no login screen in the design system, so this is a composition of existing parts. Sign out is a ghost `sm` button at the end of Home's quick links. English copy, as in the rest of the UI.
+- Backup now also copies `users` from Turso (not `sessions`), so a restore keeps the account. The local backup already copied the whole file.
+- `APP_PASSWORD` removed from Vercel; the old Basic Auth is gone.
+- Checked locally on a copy of the live data with a throwaway account: signed out → pages 307 to /login, API and media 401, /login, /api/health, /healthz, fonts 200; forged cookie 401; wrong password and unknown user 401 with the same message; right password → httpOnly, Secure, SameSite=Lax cookie for 30 days; the 106 reads match the Mac and 25 write checks pass with the cookie; sign-out and an expired session both 401. Screenshots (Brave via playwright-core) in light and dark: login, wrong-password banner, Home with Sign out (44 px), sign-out back to /login.
+
 
 ### 2026-12-18 (local), moved to Vercel + Turso + Vercel Blob
 - `lib/server/db.ts` is async now, with two backends: Turso over HTTP (`@libsql/client/web`) when `TURSO_DATABASE_URL` is set, else the local `node:sqlite` file as before. `tx(async () => …)` uses AsyncLocalStorage so every query inside joins the transaction; on the local file, other requests wait while a transaction is open (one shared connection). All of `logs.ts`, `sets.ts`, `exercises.ts` just gained `await`s. Logic, SQL and JSON unchanged.

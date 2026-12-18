@@ -21,7 +21,7 @@ The full product spec is in `CONTEXT.md`. The design system lives in `design-sys
   - Time-based exercise: a 3-second **Get ready** countdown first (owner, 2026-11-29), then the countdown starts **automatically** and moves on by itself when done. A **Restart** button starts that exercise over (get-ready included).
   - Reps-based exercise: the user taps **Done** after each set. Rest then counts down automatically, and the user taps to **start the next set**. Never auto-advance a reps exercise.
   - Rest periods always count down automatically.
-- No accounts, single user, SQLite (a local file on the Mac, Turso on Vercel). One shared password (`APP_PASSWORD`) on Vercel.
+- Single user, SQLite (a local file on the Mac, Turso on Vercel). Sign-in works like Kept's (owner, 2026-12-18): one username + password account in the `users` table, created only from the terminal with `npm run create-user` (the owner types it; never create it for them), and a `/login` page. No sign-up.
 - The owner communicates in Thai. Reply in Thai unless asked otherwise.
 
 ## Stack and layout
@@ -34,7 +34,7 @@ The full product spec is in `CONTEXT.md`. The design system lives in `design-sys
   - `GET /api/backup` downloads a zip: SQLite snapshot + `media/` (`lib/server/backup.ts`).
   - Exercise pictures (`lib/server/media.ts`, `lib/server/library.ts`): files in `$DATABASE_DIR/media`, or in the private Vercel Blob store `workout-logger-media` under `media/<name>` when Blob is connected (`BLOB_READ_WRITE_TOKEN`/`BLOB_STORE_ID`); listed by name in `exercises.image_files` (JSON) and always served through `/api/media/[name]`. Sources: your upload (magic-byte checked, ≤8 MB) or a copy of a free-exercise-db entry (`GET /library/search`, `POST /exercises/{id}/image/library`). Two or more frames play as an animation in `ui/ExerciseImage`.
   - `lib/api.ts`: typed API client. It calls `/api/...` on the same origin.
-  - `middleware.ts`: one password (Basic Auth) when `APP_PASSWORD` is set; off in local dev. `/healthz` stays public.
+  - Sign-in (as in Kept): `lib/server/password.ts` (scrypt), `lib/server/auth.ts` (30-day sessions; the `sessions` row id is the SHA-256 of the httpOnly `workout_session` cookie), `app/api/auth/{login,logout,me}`, `app/login/page.tsx` + `components/LoginForm.tsx`, Sign out on Home. `middleware.ts` only checks the cookie exists (redirects pages to `/login`, 401s the API); `route()` in `lib/server/http.ts` checks the session in the database for every API route unless `{ public: true }`. Public: `/login`, `/api/auth/*`, `/api/health`, `/healthz`, `/fonts/`. This applies everywhere, local dev included: run `npm run create-user` once per database.
   - `types/index.ts` describes the API's JSON. Keep it in sync with `lib/server/` when changing the API.
   - `components/ui/`: design-system primitives (one per file). `components/ui/icons.ts` is generated from `design-system/icons/` by `node scripts/gen-icons.mjs` (run from `frontend/`).
   - `public/fonts/`: copies of `design-system/fonts/` (tokens.css loads them from `/fonts/`).

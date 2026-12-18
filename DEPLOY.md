@@ -8,17 +8,24 @@ The Railway instructions further down still work if you ever move to a paid host
 
 ```
 Browser ──HTTPS──▶ Vercel (hnd1, Tokyo) Next.js: pages + /api/* ──▶ Turso `workout-logger` (aws-ap-northeast-1)
-          Basic Auth (APP_PASSWORD)                           └──▶ Vercel Blob `workout-logger-media` (private, hnd1)
+          /login (account in Turso)                           └──▶ Vercel Blob `workout-logger-media` (private, hnd1)
 ```
 
-- URL: https://workout-logger-bice.vercel.app. Sign in with any username and the password from the macOS Keychain:
-  `security find-generic-password -s "Workout Logger (Vercel)" -w`. To change it, set a new `APP_PASSWORD` with
-  `vercel env add APP_PASSWORD --environment production --sensitive --force` and redeploy.
+- URL: https://workout-logger-bice.vercel.app. Sign in on `/login` with the account in the Turso database. It's made
+  once, from the terminal, by the owner (the script asks for the username and the password twice, hidden; a 1-day token
+  is minted just for it and never printed):
+  ```bash
+  cd frontend
+  TURSO_DATABASE_URL=libsql://workout-logger-noppanut01.aws-ap-northeast-1.turso.io \
+    TURSO_AUTH_TOKEN="$(turso db tokens create workout-logger -e 1d)" npm run create-user
+  ```
+  It refuses if an account already exists. To change the password, delete the row (`turso db shell workout-logger
+  "DELETE FROM users; DELETE FROM sessions"`) and run it again.
 - Project `workout-logger` (team noppanut01s-projects): Root Directory `frontend`, function region `hnd1`, Node 26.x.
 - Deploys: GitHub is connected, so a push to `main` builds production. By hand from the repo root: `vercel deploy --prod`
   (`.vercelignore` keeps `data/` and env files out of the upload). Pushes to other branches build previews, which have no
   Turso variables, so their API doesn't work. Use production.
-- Environment variables (production): `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` (sensitive), `APP_PASSWORD` (sensitive),
+- Environment variables (production): `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` (sensitive),
   `APP_TZ=Asia/Bangkok`, and `BLOB_READ_WRITE_TOKEN` (added by connecting the Blob store).
 - How the code picks a backend: `TURSO_DATABASE_URL` set → Turso, otherwise the local SQLite file. Blob credentials set →
   Blob, otherwise `$DATABASE_DIR/media`. The Mac sets neither, so it's unchanged.
@@ -48,7 +55,9 @@ Phone (Tailscale app) ──HTTPS, tailnet only──▶ tailscale serve ──�
 | `status` / `logs` | Is it up; last log lines (`~/WorkoutLogger/logs`). |
 | `uninstall` | Stops and removes the LaunchAgents. Keeps the data and the app copy. |
 
-- The app listens on `127.0.0.1` only, so nothing is open to the Wi-Fi network. No `APP_PASSWORD`: only devices in your tailnet can reach it.
+- The app listens on `127.0.0.1` only, so nothing is open to the Wi-Fi network; only devices in your tailnet can reach it.
+- Sign-in (since 2026-12-18): the first `update` after that needs an account in the Mac's database, made once by you:
+  `cd ~/WorkoutLogger/app/frontend && DATABASE_DIR=~/WorkoutLogger/data npm run create-user`.
 - Your real data is `~/WorkoutLogger/data` (separate from the dev checkout's `data/`, which stays for testing). Back it up: Time Machine, or open `/api/backup` in the app.
 - The app is only reachable while the Mac is **awake**. Closing the lid sleeps a MacBook. On power, turn on System Settings → Battery → Options → *Prevent automatic sleeping on power adapter when the display is off*.
 
@@ -69,7 +78,7 @@ Phone (Tailscale app) ──HTTPS, tailnet only──▶ tailscale serve ──�
 One Railway service from this repo (Next.js serves the pages and the API), with a volume:
 
 ```
-Phone ──HTTPS──▶ Next.js (public, one password) ──▶ SQLite + media/ on a volume at /data
+Phone ──HTTPS──▶ Next.js (public, /login) ──▶ SQLite + media/ on a volume at /data
 ```
 
 ## Environment variables
@@ -78,7 +87,6 @@ Phone ──HTTPS──▶ Next.js (public, one password) ──▶ SQLite + med
 |---|---|
 | `APP_TZ` | `Asia/Bangkok` (default in the Dockerfile). Decides what "today" is for streaks. |
 | `DATABASE_DIR` | `/data` (default in the Dockerfile). Must be the volume's mount path. |
-| `APP_PASSWORD` | A long password of your choice. Unset = no password (local dev only). |
 
 Read at runtime, so changing them only needs a redeploy, not a rebuild.
 
@@ -95,8 +103,8 @@ Names and menus below are Railway's at the time of writing; they move around som
    - Branch: `main`
    - Networking → *Generate Domain*, port `3000`.
 4. **Add a Volume**, mount path `/data`. Without it every deploy starts with an empty database.
-5. **Variables**: `APP_PASSWORD` from the table above.
-6. Deploy. Open the domain, sign in with any username and your password,
+5. Deploy, then create the account on the volume once (Railway shell: `cd /app && npm run create-user`, or copy a
+   `workout.db` that already has one). Open the domain, sign in on `/login`,
    then *Add to Home Screen* on the phone.
 
 Health check: `/healthz` (public, shows no data).
@@ -121,7 +129,7 @@ cd frontend
 npm run build
 cp -r public .next/standalone/ && cp -r .next/static .next/standalone/.next/
 cd .next/standalone
-PORT=3100 DATABASE_DIR=$PWD/../../../data APP_PASSWORD=try-me node server.js
+PORT=3100 DATABASE_DIR=$PWD/../../../data node server.js   # sign in with the account from npm run create-user
 ```
 
 With Docker running, the image builds the same way Railway builds it:

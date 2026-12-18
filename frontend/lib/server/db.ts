@@ -91,9 +91,24 @@ CREATE TABLE IF NOT EXISTS activities (
 	FOREIGN KEY(log_id) REFERENCES workout_logs (id) ON DELETE CASCADE,
 	FOREIGN KEY(exercise_id) REFERENCES exercises (id) ON DELETE SET NULL
 );
+CREATE TABLE IF NOT EXISTS users (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	username VARCHAR(32) NOT NULL UNIQUE,
+	password_hash TEXT NOT NULL,
+	created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS sessions (
+	id VARCHAR NOT NULL,
+	user_id INTEGER NOT NULL,
+	expires_at INTEGER NOT NULL,
+	PRIMARY KEY (id),
+	FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS sessions_user_idx ON sessions (user_id);
 `;
 
-const TABLES = ["exercises", "sets", "workout_logs", "set_exercises", "workout_log_sets", "activities"];
+// Copied into the backup. Sessions are left out: signing in again is enough after a restore.
+const TABLES = ["exercises", "sets", "workout_logs", "set_exercises", "workout_log_sets", "activities", "users"];
 
 type Param = string | number | boolean | null | undefined;
 type Row = Record<string, unknown>;

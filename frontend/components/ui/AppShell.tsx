@@ -15,14 +15,14 @@ const TABS: { href: string; label: string; icon: IconName }[] = [
 const isCurrent = (pathname: string, href: string) =>
   href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 
-/** Bottom tab bar on phones, top nav from 768px. Hidden during a workout session. */
+/** Bottom tab bar on phones, top nav from 768px. Hidden during a workout session and on the login page. */
 /** Side insets for the notch when a phone is on its side (viewport-fit=cover). */
 const SAFE_X = { paddingLeft: "env(safe-area-inset-left)", paddingRight: "env(safe-area-inset-right)" } as const;
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? "/";
   const inSession = /^\/sets\/[^/]+\/start/.test(pathname);
-  if (inSession) return <>{children}</>;
+  if (inSession || pathname === "/login") return <>{children}</>;
 
   return (
     <div className="min-h-screen bg-surface">
