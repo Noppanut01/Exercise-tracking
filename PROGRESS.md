@@ -18,11 +18,10 @@ Newest entries go at the top of the log. Keep "Next up" current.
 | History page `/history` (calendar + log a day) | ✅ Month calendar with streak chain, legend, month totals; day sheet to switch Workout/Rest, add/remove sets, rest note, clear a day |
 | Exercise pictures | ✅ Upload your own (photo/GIF) or pick from free-exercise-db; thumbnails in lists, picture shown right away in the session (small 160px timer beside it), Next-card thumbnail |
 | Hand-logged activities | ✅ "Log activity" on the Today card (run, badminton…): pick or create an exercise, time, optional km, note. Counts as a workout day |
-| Deployment | ✅ Running on the owner's MacBook (`deploy/home/workout-logger.sh`, LaunchAgents, 127.0.0.1:3100). ⏳ The live Mac still runs the FastAPI version until the Next.js-only one is merged and `update` is run. ✅ Tailscale serve on (HTTPS, tailnet only). ⏳ Phone not in the tailnet yet. Railway trial expired (configs kept) |
+| Deployment | ✅ Running on the owner's MacBook (`deploy/home/workout-logger.sh`, LaunchAgents, 127.0.0.1:3100). ✅ Next.js-only version (95d8762) live since 2026-12-18; old backend LaunchAgent removed, port 8100 free. ✅ Tailscale serve on (HTTPS, tailnet only). ⏳ Phone not in the tailnet yet. Railway trial expired (configs kept) |
 | Automated tests | ⏳ None |
 
 ## Next up (in order)
-0. **Owner:** review and commit the FastAPI → Next.js move, merge into `main`, then `deploy/home/workout-logger.sh update` (removes the old backend LaunchAgent; needs Node 22.16+). Back up `~/WorkoutLogger/data` first.
 1. **Owner:** sign in to Tailscale on the phone (same account), open the `https://<mac>.<tailnet>.ts.net` URL, Add to Home Screen.
 2. Then on the phone: run a session, log an activity, download `/api/backup` once.
 
@@ -44,6 +43,11 @@ Newest entries go at the top of the log. Keep "Next up" current.
 - The day note on History is the rest-day note only (`rest_day_note`). Workout days have per-set notes (set from the session), shown read-only in the day sheet.
 
 ## Log
+
+### 2026-12-18 (local), deployed the Next.js-only app
+- Merged into `main` and ran `deploy/home/workout-logger.sh update`. Live data checked after the deploy: 9 logs, 7 activities, stats as before.
+- Backup taken first: `~/WorkoutLogger/backups/data-before-nextjs-api-20261218214821/` (copy of `data/` plus a `sqlite3 .backup` snapshot). Delete it once you're happy.
+- `~/WorkoutLogger/app/backend/` (66 MB: the old `.venv` and `__pycache__`, untracked) is left behind in the deployed clone; safe to delete.
 
 ### 2026-12-18 (local), backend moved from FastAPI to Next.js
 - The whole app is now one Next.js app: `app/api/**/route.ts` + `lib/server/` replace `backend/` (deleted), with the same paths and JSON. It reads the same `workout.db` with the same schema and on-disk format, through Node's built-in `node:sqlite` (loaded with `process.getBuiltinModule`, so the bundler never sees it; no native packages). The `/api/[...path]` proxy and `BACKEND_URL` are gone.
