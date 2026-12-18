@@ -3,17 +3,17 @@
 #
 #   deploy/home/workout-logger.sh install    # first time: copy app + data, build, start at login
 #   deploy/home/workout-logger.sh update     # after merging into main: pull, build, restart
-#   deploy/home/workout-logger.sh status     # are both services up?
-#   deploy/home/workout-logger.sh logs       # last lines of both logs
+#   deploy/home/workout-logger.sh status     # is the app up?
+#   deploy/home/workout-logger.sh logs       # last lines of the log
 #   deploy/home/workout-logger.sh uninstall  # stop and remove the services (keeps your data)
 #
 # Layout (outside the dev checkout, so `npm run dev` and this never touch each other):
 #   ~/WorkoutLogger/app    a clone of this repo on `main` (pulled from the dev checkout)
 #   ~/WorkoutLogger/data   workout.db + media/  <- your real data; back this folder up
-#   ~/WorkoutLogger/logs   backend.log, frontend.log
+#   ~/WorkoutLogger/logs   frontend.log
 #
-# Both services listen on 127.0.0.1 only (backend 8100, frontend 3100).
-# `tailscale serve --bg 3100` publishes the frontend over HTTPS to your tailnet only.
+# One Next.js service (pages + API + SQLite) listens on 127.0.0.1:3100 only.
+# `tailscale serve --bg 3100` publishes it over HTTPS to your tailnet only.
 set -euo pipefail
 
 ROOT="${WORKOUT_LOGGER_HOME:-$HOME/WorkoutLogger}"
@@ -21,10 +21,10 @@ APP="$ROOT/app"
 DATA="$ROOT/data"
 LOGS="$ROOT/logs"
 SRC_REPO="$(cd "$(dirname "$0")/../.." && pwd)"
-BACKEND_PORT=8100
 FRONTEND_PORT=3100
 APP_TZ="${APP_TZ:-Asia/Bangkok}"
 AGENTS="$HOME/Library/LaunchAgents"
+# The FastAPI backend's old service; removed on install/update.
 LABEL_BACKEND="com.workoutlogger.backend"
 LABEL_FRONTEND="com.workoutlogger.frontend"
 DOMAIN="gui/$(id -u)"
@@ -35,15 +35,15 @@ need() {
   command -v "$1" >/dev/null 2>&1 || { echo "Missing: $1. $2" >&2; exit 1; }
 }
 
-build() {
-  say "Backend: Python packages"
-  if [ ! -x "$APP/backend/.venv/bin/python" ]; then
-    python3 -m venv "$APP/backend/.venv"
-  fi
-  "$APP/backend/.venv/bin/python" -m pip install -q --upgrade pip
-  "$APP/backend/.venv/bin/python" -m pip install -q -r "$APP/backend/requirements.txt"
+# node:sqlite with backup() needs Node 22.16+ (or 23.8+).
+check_node() {
+  node -e 'const [a,b]=process.versions.node.split(".").map(Number); process.exit(a>22||(a===22&&b>=16)?0:1)' ||
+    { echo "Node $(node -v) is too old. Install Node 22.16 or newer." >&2; exit 1; }
+}
 
-  say "Frontend: npm ci + production build (a minute or two)"
+build() {
+  check_node
+  say "npm ci + production build (a minute or two)"
   (cd "$APP/frontend" && npm ci --no-audit --no-fund --loglevel=error && npm run build >/dev/null)
   # The standalone server needs public/ and the static chunks next to it.
   rm -rf "$APP/frontend/.next/standalone/public" "$APP/frontend/.next/standalone/.next/static"
@@ -54,28 +54,6 @@ build() {
 write_agents() {
   local node; node="$(command -v node)"
   mkdir -p "$AGENTS" "$LOGS"
-
-  cat >"$AGENTS/$LABEL_BACKEND.plist" <<EOF
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-  <key>Label</key><string>$LABEL_BACKEND</string>
-  <key>WorkingDirectory</key><string>$APP/backend</string>
-  <key>ProgramArguments</key><array>
-    <string>$APP/backend/.venv/bin/python</string><string>-m</string><string>uvicorn</string>
-    <string>app.main:app</string><string>--host</string><string>127.0.0.1</string>
-    <string>--port</string><string>$BACKEND_PORT</string>
-  </array>
-  <key>EnvironmentVariables</key><dict>
-    <key>DATABASE_DIR</key><string>$DATA</string>
-    <key>APP_TZ</key><string>$APP_TZ</string>
-  </dict>
-  <key>RunAtLoad</key><true/>
-  <key>KeepAlive</key><true/>
-  <key>StandardOutPath</key><string>$LOGS/backend.log</string>
-  <key>StandardErrorPath</key><string>$LOGS/backend.log</string>
-</dict></plist>
-EOF
 
   cat >"$AGENTS/$LABEL_FRONTEND.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -89,7 +67,8 @@ EOF
   <key>EnvironmentVariables</key><dict>
     <key>PORT</key><string>$FRONTEND_PORT</string>
     <key>HOSTNAME</key><string>127.0.0.1</string>
-    <key>BACKEND_URL</key><string>http://127.0.0.1:$BACKEND_PORT</string>
+    <key>DATABASE_DIR</key><string>$DATA</string>
+    <key>APP_TZ</key><string>$APP_TZ</string>
     <key>NODE_ENV</key><string>production</string>
   </dict>
   <key>RunAtLoad</key><true/>
@@ -100,8 +79,14 @@ EOF
 EOF
 }
 
+remove_old_backend() {
+  launchctl bootout "$DOMAIN/$LABEL_BACKEND" 2>/dev/null || true
+  rm -f "$AGENTS/$LABEL_BACKEND.plist"
+}
+
 start_agents() {
-  for label in "$LABEL_BACKEND" "$LABEL_FRONTEND"; do
+  remove_old_backend
+  for label in "$LABEL_FRONTEND"; do
     launchctl bootout "$DOMAIN/$label" 2>/dev/null || true
     # bootout returns before the job is gone; bootstrapping too early fails with "5: Input/output error".
     for _ in $(seq 1 20); do
@@ -132,9 +117,8 @@ wait_up() {
 
 cmd_install() {
   need git "Install Xcode Command Line Tools."
-  need python3 "Install Python 3.11+."
-  need node "Install Node 20+."
-  need npm "Install Node 20+."
+  need node "Install Node 22.16+."
+  need npm "Install Node 22.16+."
   mkdir -p "$ROOT" "$LOGS"
 
   if [ ! -d "$APP/.git" ]; then
@@ -177,7 +161,7 @@ cmd_update() {
 }
 
 cmd_status() {
-  for label in "$LABEL_BACKEND" "$LABEL_FRONTEND"; do
+  for label in "$LABEL_FRONTEND"; do
     if launchctl print "$DOMAIN/$label" >/dev/null 2>&1; then
       state="$(launchctl print "$DOMAIN/$label" | awk -F'= ' '/^\tstate/{print $2; exit}')"
       echo "$label: ${state:-loaded}"
@@ -190,7 +174,7 @@ cmd_status() {
 }
 
 cmd_logs() {
-  tail -n 30 "$LOGS/backend.log" "$LOGS/frontend.log" 2>/dev/null || echo "No logs yet."
+  tail -n 30 "$LOGS/frontend.log" 2>/dev/null || echo "No logs yet."
 }
 
 cmd_uninstall() {

@@ -1,5 +1,5 @@
 /**
- * API client for Workout Logger backend
+ * API client for the Workout Logger API (Next.js route handlers in app/api/)
  */
 
 import type {
@@ -19,8 +19,8 @@ import type {
   ActivityCreate
 } from "@/types";
 
-// Same-origin proxy (app/api/[...path]/route.ts) by default. Set NEXT_PUBLIC_API_URL
-// only to call a backend directly (it then needs CORS for this origin).
+// Same-origin route handlers (app/api/) by default. NEXT_PUBLIC_API_URL points it at another
+// Workout Logger instance (that one then needs CORS for this origin).
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "/api";
 
 class APIClient {
@@ -90,7 +90,7 @@ class APIClient {
 
   // ==================== Exercise pictures ====================
 
-  /** URL of a stored picture (served by the backend through the same /api proxy). */
+  /** URL of a stored picture (served by app/api/media/[name]). */
   mediaUrl(name: string): string {
     return `${this.baseURL}/media/${name}`;
   }

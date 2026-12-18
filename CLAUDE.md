@@ -16,7 +16,7 @@ A single-user web app to:
 The full product spec is in `CONTEXT.md`. The design system lives in `design-system/` (see **UI rules** below); `DESIGN_SYSTEM_PROMPT.md` is the brief it was generated from.
 
 ## Product rules (decided by the owner — don't change without asking)
-- **Streak = lenient mode**: a workout day (a completed set **or a hand-logged activity**, owner 2026-11-29) adds +1, a logged rest day keeps the streak but doesn't add to it, and a day with no log (or a non-rest log with nothing in it) breaks it. An unlogged *today* doesn't break the streak. Implemented in `calculate_streaks()` in `backend/app/routers/logs.py`.
+- **Streak = lenient mode**: a workout day (a completed set **or a hand-logged activity**, owner 2026-11-29) adds +1, a logged rest day keeps the streak but doesn't add to it, and a day with no log (or a non-rest log with nothing in it) breaks it. An unlogged *today* doesn't break the streak. Implemented in `calculateStreaks()` in `frontend/lib/server/logs.ts`.
 - **Workout session timer behavior**:
   - Time-based exercise: a 3-second **Get ready** countdown first (owner, 2026-11-29), then the countdown starts **automatically** and moves on by itself when done. A **Restart** button starts that exercise over (get-ready included).
   - Reps-based exercise: the user taps **Done** after each set. Rest then counts down automatically, and the user taps to **start the next set**. Never auto-advance a reps exercise.
@@ -25,19 +25,17 @@ The full product spec is in `CONTEXT.md`. The design system lives in `design-sys
 - The owner communicates in Thai. Reply in Thai unless asked otherwise.
 
 ## Stack and layout
-- `backend/`: FastAPI + SQLAlchemy 2 + SQLite (Python 3.11+)
-  - `app/main.py` creates the app, CORS, and runs `init_db()` (auto-creates tables)
-  - `app/models.py`: Exercise, Set, SetExercise, WorkoutLog, WorkoutLogSet, Activity (hand-logged: `POST/DELETE /logs/{date}/activities`; copies the exercise name; making a day a rest day clears them)
-  - `app/schemas.py`: Pydantic v2 schemas
-  - `app/routers/`: `exercises.py`, `sets.py`, `logs.py` (logs also has `GET /logs/stats/summary`)
-  - The DB file is `$DATABASE_DIR/workout.db`. The default `../data` resolves to `<repo>/data/workout.db` when run from `backend/`. It's gitignored.
-  - "Today" (streaks, stats) comes from `app/clock.py` (`APP_TZ`, default `Asia/Bangkok`). Never use `date.today()`: servers run on UTC.
-  - `GET /backup` downloads a zip: SQLite snapshot + `media/`.
-  - Exercise pictures (`app/media.py`, `app/routers/media.py`): files in `$DATABASE_DIR/media` (same volume as the DB), listed in `Exercise.image_files` (JSON). Sources: your upload (magic-byte checked, ≤8 MB) or a copy of a free-exercise-db entry (`GET /library/search`, `POST /exercises/{id}/image/library`). Two or more frames play as an animation in `ui/ExerciseImage`.
 - `frontend/`: Next.js 15 (App Router) + React 19 + TypeScript + Tailwind 3
-  - `lib/api.ts`: typed API client. It calls `/api/...` on the same origin; `app/api/[...path]/route.ts` proxies that to `BACKEND_URL` (default `http://localhost:8000`).
+  - One Next.js app serves the pages **and** the API (the FastAPI backend was moved here on 2026-12-18; same paths and JSON).
+  - `app/api/**/route.ts`: thin route handlers (`exercises`, `sets`, `logs` incl. `logs/stats/summary` and `logs/[date]/activities`, `media/[name]`, `library/search`, `backup`, `health`). Logic lives in `lib/server/`.
+  - `lib/server/db.ts`: SQLite through Node's built-in `node:sqlite` (Node 22.16+; no native packages). File is `$DATABASE_DIR/workout.db`; the default `../data` resolves to `<repo>/data` when run from `frontend/`. Gitignored. Keeps SQLAlchemy's on-disk format: enums stored by NAME (`STRENGTH`, `REPS`), timestamps as UTC `CURRENT_TIMESTAMP`, foreign keys not enforced, so deletes cascade in code. Transactions (`tx`) must stay synchronous.
+  - Tables: exercises, sets, set_exercises, workout_logs, workout_log_sets, activities (hand-logged: `POST/DELETE /logs/{date}/activities`; copies the exercise name; making a day a rest day clears them).
+  - "Today" (streaks, stats) comes from `lib/server/clock.ts` (`APP_TZ`, default `Asia/Bangkok`). Never use the server's local date: servers run on UTC.
+  - `GET /api/backup` downloads a zip: SQLite snapshot + `media/` (`lib/server/backup.ts`).
+  - Exercise pictures (`lib/server/media.ts`, `lib/server/library.ts`): files in `$DATABASE_DIR/media`, listed in `exercises.image_files` (JSON). Sources: your upload (magic-byte checked, ≤8 MB) or a copy of a free-exercise-db entry (`GET /library/search`, `POST /exercises/{id}/image/library`). Two or more frames play as an animation in `ui/ExerciseImage`.
+  - `lib/api.ts`: typed API client. It calls `/api/...` on the same origin.
   - `middleware.ts`: one password (Basic Auth) when `APP_PASSWORD` is set; off in local dev. `/healthz` stays public.
-  - `types/index.ts` mirrors the backend schemas. Keep both in sync when changing the API.
+  - `types/index.ts` describes the API's JSON. Keep it in sync with `lib/server/` when changing the API.
   - `components/ui/`: design-system primitives (one per file). `components/ui/icons.ts` is generated from `design-system/icons/` by `node scripts/gen-icons.mjs` (run from `frontend/`).
   - `public/fonts/`: copies of `design-system/fonts/` (tokens.css loads them from `/fonts/`).
   - Workout session: `app/sets/[id]/start/page.tsx` + `lib/session.ts` (flattens a set into work/rest steps). Timer UI is `ui/CircularTimer`.
@@ -105,20 +103,14 @@ The live app runs on the owner's MacBook (LaunchAgents) and is reached over Tail
 
 ## Run locally
 ```bash
-# Backend (terminal 1)
-cd backend
-python -m pip install -r requirements.txt
-python -m uvicorn app.main:app --reload       # http://localhost:8000/docs
-
-# Frontend (terminal 2)
 cd frontend
 npm install
-npm run dev                                   # http://localhost:3000
+npm run dev                                   # http://localhost:3000 (API at /api/...)
 ```
-Run uvicorn from `backend/` as `app.main:app`. `cd app && python main.py` fails, because the imports are `from app...`.
+Needs Node 22.16+. Uses `<repo>/data/workout.db`; set `DATABASE_DIR` to point elsewhere.
 
 ## Checks before committing
-- Backend: start the server and hit `/docs` or curl the endpoints you touched. There's no test suite yet.
+- API: run `npm run dev` and curl the `/api/...` endpoints you touched. There's no test suite yet.
 - Frontend: `cd frontend && npx tsc --noEmit && npm run build`
 - For UI changes, actually open the page in a browser.
 

@@ -37,7 +37,7 @@ export function monthDays(year: number, month: number): { days: string[]; offset
 
 /**
  * Workout days in the unbroken run ending at `iso` (rest days keep it, don't add).
- * Same rule as calculate_streaks() in the backend.
+ * Same rule as calculateStreaks() in lib/server/logs.ts.
  */
 export function streakAt(iso: string, stateOf: (d: string) => DayState): number {
   let n = 0;

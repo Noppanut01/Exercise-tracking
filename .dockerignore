@@ -2,7 +2,6 @@
 .git
 .claude
 data
-backend
 **/node_modules
 **/.next
 **/*.tsbuildinfo

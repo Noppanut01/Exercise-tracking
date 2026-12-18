@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Self-contained server bundle for the Docker image (frontend/Dockerfile).
+  // Self-contained server bundle (deploy/home/workout-logger.sh, frontend/Dockerfile).
   output: "standalone",
 };
 

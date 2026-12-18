@@ -7,7 +7,7 @@ Newest entries go at the top of the log. Keep "Next up" current.
 
 | Area | Status |
 |------|--------|
-| Backend API (exercises, sets, logs, stats) | ✅ Done, manually tested |
+| API (exercises, sets, logs, stats) | ✅ Next.js route handlers on SQLite (moved from FastAPI 2026-12-18); same JSON as before, checked call by call |
 | Streak logic (lenient mode) | ✅ Done, tested 5 scenarios plus an end-to-end API check |
 | Frontend scaffold (Next 15, Tailwind, API client, types) | ✅ Done, `tsc` and `npm run build` pass |
 | Design system (`design-system/`) wired into frontend | ✅ Tokens, Tailwind theme, fonts, `<Icon>`, primitives in `components/ui/`, AppShell (tab bar / top nav) |
@@ -18,10 +18,11 @@ Newest entries go at the top of the log. Keep "Next up" current.
 | History page `/history` (calendar + log a day) | ✅ Month calendar with streak chain, legend, month totals; day sheet to switch Workout/Rest, add/remove sets, rest note, clear a day |
 | Exercise pictures | ✅ Upload your own (photo/GIF) or pick from free-exercise-db; thumbnails in lists, picture shown right away in the session (small 160px timer beside it), Next-card thumbnail |
 | Hand-logged activities | ✅ "Log activity" on the Today card (run, badminton…): pick or create an exercise, time, optional km, note. Counts as a workout day |
-| Deployment | ✅ Running on the owner's MacBook (`deploy/home/workout-logger.sh`, LaunchAgents, 127.0.0.1:3100/8100). ✅ Tailscale serve on (HTTPS, tailnet only). ⏳ Phone not in the tailnet yet. Railway trial expired (configs kept) |
+| Deployment | ✅ Running on the owner's MacBook (`deploy/home/workout-logger.sh`, LaunchAgents, 127.0.0.1:3100). ⏳ The live Mac still runs the FastAPI version until the Next.js-only one is merged and `update` is run. ✅ Tailscale serve on (HTTPS, tailnet only). ⏳ Phone not in the tailnet yet. Railway trial expired (configs kept) |
 | Automated tests | ⏳ None |
 
 ## Next up (in order)
+0. **Owner:** review and commit the FastAPI → Next.js move, merge into `main`, then `deploy/home/workout-logger.sh update` (removes the old backend LaunchAgent; needs Node 22.16+). Back up `~/WorkoutLogger/data` first.
 1. **Owner:** sign in to Tailscale on the phone (same account), open the `https://<mac>.<tailnet>.ts.net` URL, Add to Home Screen.
 2. Then on the phone: run a session, log an activity, download `/api/backup` once.
 
@@ -33,16 +34,23 @@ Newest entries go at the top of the log. Keep "Next up" current.
 - Re-logging today with `PUT` resets `completed_at` of the earlier entries (the whole list is replaced).
 - Theme follows the system only; there's no in-app light/dark override yet (README asks for one).
 - BottomSheet has no swipe-down-to-close yet (scrim tap, Escape and Close work).
-- Exercise/set/log list routes are defined with a trailing slash (`/exercises/`), the client calls `/exercises`, so those calls get a 307 that the `/api` proxy follows server-side. Works (incl. POST), but could be tidied.
 - Deleting a set also deletes its `WorkoutLogSet` rows (cascade), so past days can lose their sets and the streak can change. The confirm dialog says so.
 - `rest_seconds` column default (60) still fills in when a Time exercise sends null. Harmless: nothing reads it for Time.
 - No root `README.md` or `frontend/README.md` (deploy steps are in `DEPLOY.md`).
+- Validation errors (422) now return `detail` as one sentence, not FastAPI's list of objects. The UI validates before sending, so this isn't visible.
 - No restore button for backups; restoring means replacing `/data/workout.db` on the volume.
 - Docker images weren't built locally (Docker wasn't running). The standalone Next build and the proxy/password were tested; the first Railway build is the real check of the Dockerfiles.
 - History loads every log (`GET /logs?limit=5000`) to compute "streak day N" per day. Fine for one user; page it by month if it ever gets slow.
 - The day note on History is the rest-day note only (`rest_day_note`). Workout days have per-set notes (set from the session), shown read-only in the day sheet.
 
 ## Log
+
+### 2026-12-18 (local), backend moved from FastAPI to Next.js
+- The whole app is now one Next.js app: `app/api/**/route.ts` + `lib/server/` replace `backend/` (deleted), with the same paths and JSON. It reads the same `workout.db` with the same schema and on-disk format, through Node's built-in `node:sqlite` (loaded with `process.getBuiltinModule`, so the bundler never sees it; no native packages). The `/api/[...path]` proxy and `BACKEND_URL` are gone.
+- Behaviour kept on purpose: null rests become 60 (the old column default); `updated_at` moves only when a set's name/description changes; deleting a set/exercise/log cascades in code (FKs aren't enforced in SQLite); deleting an exercise now sets `activities.exercise_id` to NULL as the schema says (before, it was left dangling; the UI never reads it). The streak code is a line-for-line port of `calculate_streaks()`.
+- Checked: one script (80 calls: every endpoint, errors, uploads, library pick, backup, deletes) ran against FastAPI and then the new API, each on its own copy of the dev data. Results match except a missing picture now returns 404 (FastAPI crashed with 500). Same with the standalone production build. The backup zip passes `unzip -t` and `PRAGMA integrity_check`. Pages (/, exercises, sets, set editor, session, history) load with the real data and pictures.
+- `deploy/home/workout-logger.sh`: one LaunchAgent (frontend, now with `DATABASE_DIR`/`APP_TZ`); `install`/`update` remove the old `com.workoutlogger.backend` agent; checks Node ≥ 22.16. `frontend/Dockerfile` sets `DATABASE_DIR=/data`. `scripts/seed_workouts.py` now takes `…/api` and has no trailing slashes (Next redirects those). DEPLOY.md and CLAUDE.md updated. `@types/node` 20 → 22.
+- Gotcha: another Claude session briefly restored files from the reverted Netlify commit (96794a8, Postgres) into this folder at the same time; all of them were rewritten for SQLite here.
 
 ### 2026-12-09 (local), Netlify/Neon move cancelled; back to the Mac app
 - Owner cancelled the move ("ยกเลิกทั้งหมด ... รัน local ค้างไว้ที่ port"): Netlify Database was refused on the legacy plan and setting up Neon needed steps only the owner can do. Reverted the three commits (Next.js API on Netlify DB/Blobs + sign-in, root netlify.toml, Neon switch) with `git revert`, so the work stays in history (96794a8, 0f0dfcd, 2b1df24) if it's ever wanted again.
